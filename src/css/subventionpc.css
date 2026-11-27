@@ -1,0 +1,179 @@
+.sp {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 1.5rem;
+}
+
+.sp h1 {
+    font-size: 1.5rem;
+    margin-bottom: 0.25rem;
+}
+
+.sp-intro {
+    color: #4a5568;
+    margin-bottom: 1.5rem;
+}
+
+.sp-etapes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.5rem;
+    font-size: 0.875rem;
+}
+
+.sp-etapes li {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid #cbd5e0;
+    border-radius: 999px;
+    color: #718096;
+}
+
+.sp-etapes li.actif {
+    border-color: #2b6cb0;
+    color: #2b6cb0;
+    font-weight: 600;
+}
+
+.sp-etapes li.fait {
+    border-color: #2f855a;
+    color: #2f855a;
+}
+
+.sp-bloc {
+    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.sp-bloc legend,
+.sp-bloc summary {
+    font-weight: 600;
+    padding: 0 0.35rem;
+    cursor: default;
+}
+
+.sp-bloc summary {
+    cursor: pointer;
+}
+
+.sp-bloc label {
+    display: block;
+    margin: 0.75rem 0 0.25rem;
+}
+
+.sp-bloc input[type="text"],
+.sp-bloc input[type="email"],
+.sp-bloc input[type="tel"],
+.sp-bloc textarea {
+    width: 100%;
+    padding: 0.5rem;
+    border: 1px solid #cbd5e0;
+    border-radius: 0.25rem;
+    font: inherit;
+}
+
+.sp-choix {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.5rem 0;
+}
+
+.sp-fichier {
+    margin-bottom: 1rem;
+}
+
+.sp-rib {
+    font-family: ui-monospace, "Courier New", monospace;
+    font-size: 1.05rem;
+    letter-spacing: 0.05em;
+}
+
+.sp-recap {
+    display: grid;
+    grid-template-columns: 12rem 1fr;
+    gap: 0.5rem 1rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.sp-recap dt {
+    color: #718096;
+}
+
+.sp-recap dd {
+    margin: 0;
+    font-weight: 500;
+}
+
+.sp-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.sp button {
+    padding: 0.6rem 1.25rem;
+    border: 1px solid #2b6cb0;
+    border-radius: 0.25rem;
+    background: #2b6cb0;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+.sp-actions button:first-child {
+    background: #fff;
+    color: #2b6cb0;
+}
+
+.sp button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.sp button:focus-visible,
+.sp input:focus-visible,
+.sp textarea:focus-visible {
+    outline: 2px solid #2b6cb0;
+    outline-offset: 2px;
+}
+
+.sp-erreur {
+    color: #9b2c2c;
+    background: #fff5f5;
+    border: 1px solid #feb2b2;
+    border-radius: 0.25rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.sp-succes {
+    color: #22543d;
+    background: #f0fff4;
+    border: 1px solid #9ae6b4;
+    border-radius: 0.25rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.sp-info,
+.sp-aide {
+    color: #718096;
+    font-size: 0.875rem;
+}
+
+@media (max-width: 480px) {
+    .sp-recap {
+        grid-template-columns: 1fr;
+    }
+    .sp-recap dd {
+        margin-bottom: 0.5rem;
+    }
+}

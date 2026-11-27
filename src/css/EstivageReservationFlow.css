@@ -1,0 +1,398 @@
+/* Styles pour les choix (choice-item) */
+.choice-app-item {
+  display: flex;
+  flex-direction: column;
+  padding: 1.2rem;
+  border: 2px solid #e9ecef;
+  border-radius: 12px;
+  background-color: white;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.choice-app-item:hover {
+  border-color: #009bb4;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 155, 180, 0.15);
+}
+
+.choice-app-item.border-primary {
+  border-color: #009bb4;
+  background-color: rgba(0, 155, 180, 0.02);
+}
+
+.choice-app-item .badge.bg-primary {
+  background-color: #009bb4 !important;
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: 20px;
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+
+.choice-app-item .badge.bg-light {
+  background-color: #f8f9fa !important;
+  color: #495057;
+  padding: 0.4rem 0.8rem;
+  border-radius: 6px;
+  font-weight: 400;
+  font-size: 0.8rem;
+  border: 1px solid #e9ecef;
+}
+
+.choice-app-item .text-muted.small {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #6c757d;
+}
+
+.choice-app-item .fw-bold.text-success {
+  color: #28a745 !important;
+  font-size: 1.2rem;
+}
+
+.choice-app-item .d-flex.justify-content-between.align-items-center {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #e9ecef;
+}
+
+.choice-app-item .bg-primary.bg-opacity-10 {
+  background-color: rgba(0, 155, 180, 0.05) !important;
+}
+
+/* Style pour le bouton de sélection dans les choix */
+.fz-btn-select {
+  background: white;
+  border: 2px solid #009bb4;
+  color: #009bb4;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.fz-btn-select:hover {
+  background: #009bb4;
+  color: white;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 155, 180, 0.3);
+}
+
+.fz-btn-select:active {
+  transform: scale(0.95);
+}
+
+.fz-btn-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Style pour les éléments sélectionnés dans le panier */
+.selected-choice-item {
+  display: flex;
+  align-items: center;
+  padding: 1rem;
+  border: 1px solid #e9ecef;
+  border-radius: 10px;
+  background-color: white;
+  margin-bottom: 0.75rem;
+  transition: all 0.2s ease;
+}
+
+.selected-choice-item:hover {
+  border-color: #009bb4;
+  box-shadow: 0 2px 8px rgba(0, 155, 180, 0.1);
+}
+
+.selected-choice-item .badge {
+  background-color: #009bb4 !important;
+  color: white;
+  padding: 0.6rem;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  min-width: 40px;
+  text-align: center;
+}
+
+.selected-choice-item .text-muted.small {
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.selected-choice-item .btn-group {
+  display: flex;
+  gap: 4px;
+}
+
+/* Style pour les badges de type */
+.badge-location {
+  background-color: rgba(0, 155, 180, 0.1) !important;
+  color: #009bb4 !important;
+  padding: 0.5rem 1rem;
+  border-radius: 20px;
+  font-weight: 500;
+}
+
+/* Style pour les toggles de sélection */
+.fz-toggle-group {
+  display: flex;
+  width: 100%;
+  background: #f4f6f8;
+  padding: 4px;
+  border-radius: 12px;
+  gap: 4px;
+  margin-bottom: 1.5rem;
+}
+
+.fz-toggle-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #555;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.fz-toggle-btn:hover {
+  background: #e3f4f7;
+}
+
+.fz-toggle-active {
+  background: #009bb4 !important;
+  color: white !important;
+  box-shadow: 0 4px 10px rgba(0, 155, 180, 0.3);
+}
+
+.fz-toggle-active svg {
+  color: white;
+}
+
+/* Style pour les boutons d'action */
+.fz-btn {
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  border: 1px solid #dcdcdc;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fz-btn:hover {
+  background: #009bb4;
+  color: white;
+  border-color: #009bb4;
+}
+
+.fz-btn-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.fz-btn-danger {
+  border: 1px solid #d9206f;
+  background: white;
+  color: #d9206f;
+}
+
+.fz-btn-danger:hover {
+  background: #d9206f;
+  color: white;
+  border-color: #d9206f;
+}
+
+/* Style pour les alertes dans le flow */
+.alert-info {
+  background-color: #e3f4f7;
+  border-color: #b8e2e8;
+  color: #0a5b6e;
+  padding: 1rem;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.alert-warning {
+  background-color: #fff3cd;
+  border-color: #ffecb5;
+  color: #856404;
+  padding: 1rem;
+  border-radius: 10px;
+}
+
+/* Style pour le récapitulatif */
+.bg-light.bg-opacity-50 {
+  background-color: rgba(248, 249, 250, 0.5) !important;
+}
+
+.rounded-4 {
+  border-radius: 16px !important;
+}
+
+.bg-light.bg-gradient {
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%) !important;
+}
+
+/* Style pour le panier des choix */
+.selected-choices {
+  border: 1px solid #dee2e6;
+  border-radius: 12px;
+  padding: 1rem;
+  background-color: #f8f9fa;
+  min-height: 400px;
+}
+
+.selected-choices .text-center {
+  color: #6c757d;
+  padding: 3rem 1rem;
+}
+
+.selected-choices .text-center p:first-child {
+  font-size: 1.1rem;
+  margin-bottom: 0.5rem;
+}
+
+.selected-choices .text-center p:last-child {
+  font-size: 0.9rem;
+}
+
+/* Style pour les boutons de priorité */
+.btn-group-sm .fz-btn-icon {
+  width: 32px;
+  height: 32px;
+  font-size: 0.85rem;
+}
+
+.btn-group-sm .fz-btn-icon:disabled {
+  background-color: #eee;
+  color: #999;
+  cursor: not-allowed;
+  border-color: #ddd;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .choice-app-item {
+    padding: 1rem;
+  }
+
+  .fz-toggle-btn {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+
+  .selected-choice-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .selected-choice-item .d-flex.ms-auto {
+    margin-left: 0 !important;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .btn-group-sm {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* Dans votre fichier CSS global ou module CSS */
+.transition {
+  transition: all 0.3s ease;
+}
+
+.hover-shadow:hover {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+  transform: translateY(-2px);
+}
+
+.custom-checkbox {
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 2px solid #dee2e6;
+  transition: all 0.2s ease;
+}
+
+.custom-checkbox:checked {
+  background-color: #009bb4;
+  border-color: #009bb4;
+}
+
+.custom-checkbox:focus {
+  box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.25);
+  border-color: #86b7fe;
+}
+
+.service-card {
+  border-left: 4px solid #009bb4 !important;
+  transition: all 0.3s ease;
+}
+
+.space-y-2 > * + * {
+  margin-top: 0.5rem;
+}
+.text-vert {
+  color: #009bb4 !important;
+}
+
+.carousel-container {
+  aspect-ratio: 9 / 3; /* ou 4/3 selon vos images */
+  overflow: hidden;
+}
+
+.recap-card {
+  background: rgba(248, 249, 250, 0.6);
+  border: 1px solid #dee2e6;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.recap-total {
+  background: rgba(25, 135, 84, 0.08);
+  border-color: #198754;
+}
+.logo-cmi {
+  width: "50px";
+  object-fit: "contain";
+}
+.modal-image {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}

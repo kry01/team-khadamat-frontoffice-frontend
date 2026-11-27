@@ -1,0 +1,1907 @@
+/* EstivageDetails.css - Style identique à TemplateDetails */
+
+/* Conteneur principal */
+.estivage-details {
+  padding: 10px 0;
+}
+
+/* Bouton retour */
+.back-button {
+  background: none;
+  border: none;
+  color: #04426b;
+  cursor: pointer;
+  padding: 12px 0;
+  margin-bottom: 20px;
+  font-size: 16px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: color 0.3s;
+  border: 1px solid #04426b;
+  margin: 20px 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+
+.back-button:hover {
+  background: #009bb4;
+  color: white;
+}
+
+/* En-tête */
+.estivage-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  margin-top: 70px;
+  padding: 20px;
+  background: #f5f7fa;
+  border-radius: 10px;
+  border: 1px solid #e9ecef;
+}
+
+.estivage-header h1 {
+  color: #04426b;
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.estivage-subtitle {
+  color: #6c757d;
+  font-size: 1.1rem;
+  margin-top: 5px;
+  font-weight: 400;
+}
+
+/* Layout vertical */
+.estivage-content-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  margin-top: 20px;
+}
+
+/* Sections */
+.section-top,
+.section-bottom {
+  background: white;
+  border-radius: 12px;
+  padding: 30px;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e9ecef;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid #f8f9fa;
+}
+
+.section-header h2 {
+  color: #04426b;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.demande-count {
+  background: #e3f2fd;
+  color: #009bb4;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+/* Grid pour les centres */
+.centres-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+
+/* Carte centre */
+.centre-card {
+  border: 1px solid #e0e0e0;
+  border-radius: 10px;
+  padding: 20px;
+  background: white;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+/* .centre-card:hover {
+  border-color: #009bb4;
+  box-shadow: 0 8px 25px rgba(0, 155, 180, 0.15);
+  transform: translateY(-5px);
+} */
+
+.centre-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 15px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.centre-card-title {
+  color: #04426b;
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  flex: 1;
+  line-height: 1.3;
+}
+
+.availability-badge {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-left: 10px;
+}
+
+.availability-badge.available {
+  background: linear-gradient(135deg, #06d6a0 0%, #0cb577 100%);
+  color: white;
+}
+
+.availability-badge.unavailable {
+  background: linear-gradient(135deg, #ef476f 0%, #e63946 100%);
+  color: white;
+}
+
+/* Corps de la carte */
+.centre-card-body {
+  flex: 1;
+}
+
+.centre-location {
+  color: #6c757d;
+  margin-bottom: 12px;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.centre-description {
+  color: #666;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-bottom: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+/* Caractéristiques du centre */
+.centre-features {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.feature-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #04426b;
+}
+
+.feature-item i {
+  color: #009bb4;
+  width: 20px;
+  text-align: center;
+}
+
+/* Bouton de demande */
+.centre-actions {
+  text-align: center;
+  padding-top: 15px;
+  border-top: 1px solid #e9ecef;
+  margin-top: auto;
+}
+
+.demande-btn {
+  width: 100%;
+  padding: 12px;
+  background: linear-gradient(135deg, #04426b 0%, #009bb4 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 600;
+  transition: all 0.3s;
+}
+
+.demande-btn:hover:not(.disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+}
+
+.demande-btn.disabled {
+  background: #6c757d;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* Bouton de nouvelle demande */
+.nouvelle-demande-btn {
+  padding: 15px 40px;
+  background: linear-gradient(135deg, #04426b 0%, #009bb4 100%);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 1.1rem;
+  font-weight: 600;
+  transition: all 0.3s;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+  margin-right: 80px;
+}
+
+.nouvelle-demande-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 155, 180, 0.25);
+}
+
+/* Tableau des demandes */
+.demandes-container {
+  overflow-x: auto;
+  margin-top: 20px;
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+}
+
+.demandes-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+}
+
+.demandes-table th {
+  background: white;
+  color: black;
+  font-weight: 600;
+  padding: 15px;
+  text-align: center;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.demandes-table td {
+  padding: 15px;
+  border-bottom: 1px solid #e9ecef;
+  vertical-align: middle;
+}
+
+.demandes-table tr:hover {
+  background: #f8f9fa;
+}
+
+.demandes-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Colonnes du tableau */
+.dossier-numero {
+  font-family: "Courier New", monospace;
+  font-size: 0.95rem;
+  color: #04426b;
+  font-weight: 600;
+}
+
+.dossier-date {
+  color: #6c757d;
+  font-size: 0.95rem;
+}
+
+.dossier-annee {
+  color: #2c3e50;
+  font-weight: 500;
+}
+
+.dossier-statut {
+  text-align: center;
+}
+
+.dossier-actions {
+  min-width: 120px;
+}
+
+/* Badges de statut */
+.status-badge {
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  display: inline-block;
+  min-width: 100px;
+  text-align: center;
+}
+
+.status-en_cours,
+.envoye {
+  background: #ffb347;
+  color: white;
+}
+
+.status-valide {
+  background: #0cb577;
+  color: white;
+}
+
+.status-refuse {
+  background: #e63946;
+  color: white;
+}
+
+.status-termine {
+  background: #6c757d;
+  color: white;
+}
+
+/* Boutons d'action */
+.action-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.view-btn {
+  padding: 6px 12px;
+  background: #04426b;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.view-btn:hover {
+  background: #009bb4;
+  transform: translateY(-1px);
+}
+
+/* Messages d'état */
+.no-data,
+.no-demandes {
+  text-align: center;
+  padding: 40px 20px;
+  color: #6c757d;
+  border: 2px dashed #e9ecef;
+  border-radius: 10px;
+  margin-top: 20px;
+}
+
+.no-demandes .hint {
+  margin-top: 10px;
+  font-size: 0.9rem;
+  color: #adb5bd;
+}
+
+/* Alertes */
+.alert-info {
+  background: #e3f2fd;
+  border: 1px solid #bbdefb;
+  color: #04426b;
+  border-radius: 8px;
+  padding: 20px;
+  margin: 20px 0;
+}
+
+.alert-warning {
+  background: #fff3cd;
+  border: 1px solid #ffeaa7;
+  color: #856404;
+  border-radius: 8px;
+  padding: 20px;
+  margin: 20px 0;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .estivage-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 15px;
+  }
+
+  .centres-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .centre-features {
+    grid-template-columns: 1fr;
+  }
+
+  .demandes-table {
+    display: block;
+  }
+
+  .demandes-table thead {
+    display: none;
+  }
+
+  .demandes-table tbody,
+  .demandes-table tr,
+  .demandes-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .demandes-table tr {
+    margin-bottom: 15px;
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    padding: 10px;
+  }
+
+  .demandes-table td {
+    padding: 10px;
+    text-align: right;
+    position: relative;
+    padding-left: 50%;
+    border-bottom: 1px solid #e9ecef;
+  }
+
+  .demandes-table td::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 15px;
+    width: calc(50% - 30px);
+    padding-right: 10px;
+    text-align: center;
+    font-weight: 600;
+    color: #04426b;
+  }
+
+  .action-buttons {
+    flex-direction: column;
+  }
+}
+
+/* Animation de chargement */
+.loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 50vh;
+}
+
+.spinner-border {
+  width: 3rem;
+  height: 3rem;
+}
+
+/* User info bar (identique à TemplateDetails) */
+.user-info-bar {
+  background: white;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  padding: 15px 0;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+}
+
+.logo-img {
+  height: 40px;
+}
+
+.btn-dashboard {
+  background: linear-gradient(135deg, #04426b 0%, #009bb4 100%);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 20px;
+  font-weight: 500;
+}
+
+.btn-dashboard:hover {
+  background: #009bb4;
+  color: white;
+}
+
+.user-menu-container {
+  position: relative;
+}
+
+.btn-user-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: none;
+  color: #04426b;
+  cursor: pointer;
+  padding: 8px 15px;
+  border-radius: 6px;
+  transition: all 0.3s;
+}
+
+.btn-user-profile:hover {
+  background: #f8f9fa;
+}
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+}
+
+.user-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.user-matricule {
+  font-size: 0.8rem;
+  color: #6c757d;
+}
+
+.user-avatar {
+  background: #04426b;
+  color: white;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+}
+
+.dropdown-arrow {
+  transition: transform 0.3s;
+}
+
+.dropdown-arrow.open {
+  transform: rotate(180deg);
+}
+
+.dropdown-menu {
+  min-width: 250px;
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+}
+
+.dropdown-header {
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 8px 8px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.user-avatar-large {
+  font-size: 3rem;
+  color: #04426b;
+}
+
+.user-details {
+  flex: 1;
+}
+
+.user-detail-name {
+  font-weight: 600;
+  color: #04426b;
+}
+
+.user-detail-matricule {
+  font-size: 0.9rem;
+  color: #6c757d;
+}
+
+.user-detail-role {
+  font-size: 0.8rem;
+  color: #009bb4;
+  background: #e3f2fd;
+  padding: 2px 8px;
+  border-radius: 10px;
+  display: inline-block;
+  margin-top: 5px;
+}
+
+.dropdown-divider {
+  height: 1px;
+  background: #e9ecef;
+  margin: 8px 0;
+}
+
+.dropdown-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 10px 15px;
+  border: none;
+  background: none;
+  text-align: left;
+  color: #04426b;
+  cursor: pointer;
+  transition: background 0.3s;
+}
+
+.dropdown-item:hover {
+  background: #f8f9fa;
+}
+
+.arrow-right {
+  font-size: 0.8rem;
+  color: #6c757d;
+}
+
+.logout-item {
+  color: #e74c3c;
+}
+
+.logout-item:hover {
+  color: #c0392b;
+  background: #fde8e8;
+}
+/* Tabs */
+.tabs-container {
+  background: white;
+  border-radius: 8px;
+  padding: 5px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.nav-pills {
+  display: flex;
+  gap: 5px;
+}
+
+.nav-pills .nav-link {
+  padding: 10px 20px;
+  border-radius: 6px;
+  color: #04426b;
+  font-weight: 500;
+  border: none;
+  background: none;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+}
+
+.nav-pills .nav-link:hover {
+  background: #f8f9fa;
+}
+
+.nav-pills .nav-link.active {
+  background: linear-gradient(135deg, #04426b 0%, #009bb4 100%);
+  color: white;
+  box-shadow: 0 3px 10px rgba(0, 155, 180, 0.3);
+}
+
+.tab-content {
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Grid pour les factures */
+.factures-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+
+/* Carte facture */
+.facture-card {
+  border: 1px solid #e0e0e0;
+  border-radius: 10px;
+  padding: 20px;
+  background: white;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+/* .facture-card:hover {
+  border-color: #28a745;
+  box-shadow: 0 8px 25px rgba(40, 167, 69, 0.15);
+  transform: translateY(-5px);
+} */
+
+.facture-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 15px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.facture-card-title {
+  color: #04426b;
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  flex: 1;
+  line-height: 1.3;
+}
+
+.facture-status-badge {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-left: 10px;
+}
+
+.facture-status-badge.active {
+  background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+  color: white;
+}
+
+.facture-status-badge.inactive {
+  background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+  color: white;
+}
+
+/* Corps de la carte facture */
+.facture-card-body {
+  flex: 1;
+}
+
+.facture-amount {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+  padding: 15px;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border-radius: 8px;
+}
+
+.facture-amount i {
+  font-size: 1.5rem;
+  color: #28a745;
+}
+
+.facture-amount .amount {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #28a745;
+}
+
+.facture-description {
+  color: #666;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-bottom: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+/* Détails facture */
+.facture-details {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.facture-details .detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.facture-details .detail-label {
+  color: #6c757d;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.facture-details .detail-value {
+  color: #2c3e50;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+/* Responsive pour les tabs */
+@media (max-width: 768px) {
+  .section-header .d-flex {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 15px;
+  }
+
+  .tabs-container {
+    width: 100%;
+  }
+
+  .nav-pills {
+    flex-direction: column;
+  }
+
+  .nav-pills .nav-link {
+    text-align: center;
+    justify-content: center;
+  }
+}
+
+/* Structure trois colonnes */
+.estivage-content-three-columns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  padding: 20px;
+  max-width: 1600px;
+  margin: 0 auto;
+  align-items: start; /* ← les colonnes prennent leur hauteur naturelle */
+}
+
+/* Styles des colonnes */
+.column {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 16px;
+  height: fit-content;
+  /* max-height: calc(100vh - 200px);
+  overflow-y: auto; */
+}
+
+.column-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #e9ecef;
+  position: sticky;
+  top: 0;
+  background: #f8f9fa;
+  z-index: 10;
+}
+
+.column-header h2 {
+  font-size: 1.2rem;
+  margin: 0;
+  color: #2c3e50;
+}
+
+.column-count {
+  background: #009bb4;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Cartes centrées */
+.centres-list,
+.locations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.centre-card,
+.location-card {
+  background: white;
+  border-radius: 10px;
+  padding: 14px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  transition: all 0.2s;
+  cursor: pointer;
+  border: 1px solid #e9ecef;
+}
+
+.centre-card:hover,
+.location-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  border-color: #007bff;
+}
+
+.centre-card-header,
+.location-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+
+.centre-card-title,
+.location-card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+  color: #2c3e50;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.availability-badge {
+  font-size: 0.75rem;
+  padding: 4px 8px;
+  border-radius: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-left: 8px;
+}
+
+.availability-badge.available {
+  background: #d4edda;
+  color: #155724;
+  border: 1px solid #c3e6cb;
+}
+
+.availability-badge.unavailable {
+  background: #f8d7da;
+  color: #721c24;
+  border: 1px solid #f5c6cb;
+}
+
+.availability-badge.small {
+  font-size: 0.7rem;
+  padding: 2px 6px;
+}
+
+.availability-badge.large {
+  font-size: 0.9rem;
+  padding: 6px 12px;
+}
+
+.centre-location,
+.location-location {
+  font-size: 0.85rem;
+  color: #6c757d;
+  margin-bottom: 8px;
+}
+
+.centre-features,
+.location-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feature-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: #495057;
+  background: #f8f9fa;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.feature-item i {
+  color: #007bff;
+  font-size: 0.9rem;
+}
+
+.centre-card-footer {
+  margin-top: 10px;
+  text-align: right;
+}
+
+.btn-details {
+  background: none;
+  border: none;
+  color: #007bff;
+  font-size: 0.8rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.btn-details:hover {
+  background: #e7f1ff;
+}
+
+/* Cartes remboursements */
+.remboursements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.remboursement-card {
+  background: white;
+  border-radius: 8px;
+  padding: 12px;
+  border: 1px solid #e9ecef;
+}
+
+.remboursement-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.remboursement-card-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.remboursement-amount .amount {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #04426b;
+}
+
+.remboursement-details {
+  font-size: 0.8rem;
+  color: #6c757d;
+}
+
+/* Demandes mini cartes */
+.demandes-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.demande-mini-card {
+  background: white;
+  border-radius: 8px;
+  padding: 10px;
+  border: 1px solid #e9ecef;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.demande-mini-card:hover {
+  background: #f8f9fa;
+  border-color: #007bff;
+}
+
+.demande-mini-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.demande-numero {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.demande-mini-date {
+  font-size: 0.75rem;
+  color: #6c757d;
+}
+
+.status-badge.small {
+  font-size: 0.7rem;
+  padding: 2px 6px;
+}
+
+.voir-toutes-link {
+  background: none;
+  border: none;
+  color: #007bff;
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 8px;
+  cursor: pointer;
+  width: 100%;
+}
+
+.voir-toutes-link:hover {
+  text-decoration: underline;
+}
+
+/* Modal styles */
+.centre-modal-content {
+  padding: 20px;
+}
+
+.modal-header-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #e9ecef;
+}
+
+.modal-header-section h3 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #2c3e50;
+}
+
+.modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.modal-section {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.modal-section.full-width {
+  grid-column: 1 / -1;
+}
+
+.modal-section h4 {
+  font-size: 1rem;
+  margin-bottom: 12px;
+  color: #495057;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modal-section h4 i {
+  color: #007bff;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.info-label {
+  font-size: 0.8rem;
+  color: #6c757d;
+  margin-bottom: 2px;
+}
+
+.info-value {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #2c3e50;
+}
+
+.capacites-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.capacite-card {
+  background: white;
+  border-radius: 8px;
+  padding: 12px;
+  text-align: center;
+  border: 1px solid #e9ecef;
+}
+
+.capacite-card.highlight {
+  background: #e7f1ff;
+  border-color: #007bff;
+}
+
+.capacite-valeur {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #007bff;
+  line-height: 1.2;
+}
+
+.capacite-label {
+  font-size: 0.8rem;
+  color: #6c757d;
+}
+
+.types-logements {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.type-logement-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px;
+  background: white;
+  border-radius: 6px;
+  border: 1px solid #e9ecef;
+}
+
+.type-nom {
+  font-weight: 500;
+  color: #2c3e50;
+}
+
+.type-disponibles {
+  font-size: 0.85rem;
+  color: #28a745;
+  font-weight: 600;
+}
+
+.equipements-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.equipement-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  background: white;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  border: 1px solid #e9ecef;
+}
+
+.periodes-table {
+  overflow-x: auto;
+}
+
+.periodes-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.periodes-table th {
+  text-align: left;
+  padding: 10px;
+  background: #e9ecef;
+  color: #495057;
+  font-weight: 600;
+}
+
+.periodes-table td {
+  padding: 10px;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #e9ecef;
+}
+
+/* Responsive */
+@media (max-width: 1000px) {
+  .estivage-content-three-columns {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .right-column {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 768px) {
+  .estivage-content-three-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .right-column {
+    grid-column: auto;
+  }
+
+  .modal-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.places-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  background: #f8f9fa;
+  border-radius: 8px;
+}
+
+.place-badge {
+  background: linear-gradient(135deg, #04426b 0%, #009bb4 100%);
+  color: white;
+  padding: 0.5rem 1.5rem;
+  border-radius: 50px;
+  font-size: 1rem;
+  font-weight: 500;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: transform 0.2s;
+}
+
+.place-badge:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+/* ===================== BANNIÈRE DE PHASE SIMPLE ===================== */
+.phase-banner-simple {
+  margin: 1rem 0 2rem;
+}
+
+.phase-alert-simple {
+  border: none;
+  border-radius: 8px;
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.phase-alert-simple.phase-1 {
+  background: #e3f2fd;
+  color: #04426b;
+  border-left: 4px solid #009bb4;
+}
+
+.phase-alert-simple.phase-2 {
+  background: #e8f5e9;
+  color: #1b5e20;
+  border-left: 4px solid #28a745;
+}
+
+.phase-alert-simple.phase-3 {
+  background: #fff3e0;
+  color: #e65100;
+  border-left: 4px solid #ff9800;
+}
+
+.phase-icon-simple {
+  margin-right: 8px;
+  font-size: 1.2rem;
+}
+
+.phase-badge-simple {
+  background: white;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #04426b;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+/* ===================== CARTE CENTRE AFFECTÉ SIMPLE ===================== */
+.centre-affecte-card-simple {
+  margin: 5px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e9ecef;
+  overflow: hidden;
+  margin-bottom: 2rem;
+}
+
+.centre-affecte-header-simple {
+  background: white;
+  color: rgb(28, 28, 28);
+  padding: 1.25rem 1.5rem;
+}
+
+.centre-affecte-header-simple h3 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.centre-affecte-header-simple h3 i {
+  font-size: 1.5rem;
+}
+
+.centre-affecte-body-simple {
+  padding: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.centre-info-simple h4 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #04426b;
+  margin: 0 0 0.5rem 0;
+}
+
+.centre-info-simple p {
+  color: #6c757d;
+  margin: 0 0 1rem 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.centre-tags-simple {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 1rem;
+}
+
+.centre-tag-simple {
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #495057;
+}
+
+.centre-tag-simple i {
+  color: #009bb4;
+}
+
+.centre-service-simple {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #28a745;
+  font-size: 0.95rem;
+  margin: 0.5rem 0;
+}
+
+.centre-dossier-simple {
+  color: #6c757d;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-disponibilites-simple {
+  background: #009bb4;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 24px;
+  font-weight: 600;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.3s;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(0, 155, 180, 0.2);
+}
+
+.btn-disponibilites-simple:hover {
+  background: #04426b;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 15px rgba(0, 155, 180, 0.3);
+}
+
+.btn-disponibilites-simple i {
+  font-size: 1.2rem;
+}
+
+.help-text-simple {
+  font-size: 0.85rem;
+  color: #6c757d;
+  margin-top: 8px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* ===================== RESPONSIVE ===================== */
+@media (max-width: 768px) {
+  .centre-affecte-body-simple {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .btn-disponibilites-simple {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .phase-alert-simple {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ===================== MODAL DES DISPONIBILITÉS ===================== */
+.periodes-modal-content {
+  padding: 0.5rem;
+}
+
+.periodes-modal-content .modal-header-section {
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  padding: 1.5rem;
+  border-radius: 10px;
+  margin-bottom: 1.5rem !important;
+  border-left: 4px solid #009bb4;
+}
+
+.periodes-modal-content .modal-header-section h4 {
+  color: #04426b;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  font-size: 1.3rem;
+}
+
+.periodes-modal-content .modal-header-section p {
+  margin-bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.periodes-modal-content .modal-header-section p i {
+  color: #009bb4;
+}
+
+/* Amélioration du tableau */
+.periodes-tableau-container {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  border: 1px solid #495057;
+  overflow-x: auto;
+}
+
+.periodes-tableau {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.periodes-tableau th {
+  color: #042942;
+  padding: 1rem;
+  font-weight: 500;
+  font-size: 0.9rem;
+  text-align: center;
+  border: 1px solid #495057;
+}
+
+.periodes-tableau td {
+  padding: 0.75rem;
+  border: 1px solid #e9ecef;
+  text-align: center;
+  border: 1px solid #adb1b4;
+}
+
+.periodes-tableau .appartement-info {
+  text-align: left;
+  background: #f8f9fa;
+}
+
+.appartement-nom {
+  font-weight: 600;
+  color: #04426b;
+}
+
+.appartement-capacite {
+  font-size: 0.8rem;
+  color: #6c757d;
+}
+
+.appartement-prix {
+  font-size: 0.9rem;
+  color: #28a745;
+  font-weight: 600;
+}
+
+.disponibilite-cell {
+  transition: all 0.2s;
+  cursor: default;
+}
+
+/* .disponibilite-cell:hover {
+  opacity: 0.9;
+  transform: scale(1.02);
+} */
+
+/* Légende améliorée */
+.legende-couleurs {
+  display: flex;
+  gap: 2rem;
+  padding: 1rem 1.5rem;
+  background: #f8f9fa;
+  border-top: 1px solid #e9ecef;
+  border-radius: 0 0 12px 12px;
+}
+
+.legende-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  color: #495057;
+}
+
+.couleur-vert {
+  width: 20px;
+  height: 20px;
+  background: #d4edda;
+  border: 2px solid #28a745;
+  border-radius: 6px;
+}
+
+.couleur-rouge {
+  width: 20px;
+  height: 20px;
+  background: #f8d7da;
+  border: 2px solid #dc3545;
+  border-radius: 6px;
+}
+
+/* Boutons du modal */
+.modal-footer .btn {
+  padding: 0.6rem 1.5rem;
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s;
+}
+
+.modal-footer .btn-primary {
+  background: #009bb4;
+  border: none;
+}
+
+.modal-footer .btn-primary:hover {
+  background: #04426b;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 155, 180, 0.3);
+}
+
+/* Animation du spinner */
+.spinner-border.text-primary {
+  color: #009bb4 !important;
+}
+
+.reserve-btn {
+  padding: 2px 8px;
+  background: #009bb4;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.75rem;
+  transition: all 0.3s;
+}
+
+.reserve-btn:hover {
+  background: #016e7e;
+  color: white;
+  transform: translateY(-1px);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .periodes-modal-content .modal-header-section {
+    padding: 1rem;
+  }
+
+  .periodes-modal-content .modal-header-section h4 {
+    font-size: 1.1rem;
+  }
+
+  .legende-couleurs {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .modal-footer {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .modal-footer .btn {
+    width: 100%;
+  }
+}
+/* Modal plus compact */
+.modal-xl .modal-content {
+  max-width: 95%;
+  margin: 0 auto;
+}
+
+.modal-xl .modal-body {
+  padding: 1rem;
+}
+
+/* Tableau plus compact */
+.periodes-tableau-container {
+  font-size: 0.85rem;
+}
+
+.periodes-tableau th {
+  padding: 0.5rem 0.25rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.periodes-tableau td {
+  padding: 0.4rem 0.2rem;
+}
+
+.periode-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+}
+
+.periode-libelle {
+  font-weight: 600;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.periode-dates {
+  font-size: 0.65rem;
+}
+
+/* Colonne appartement plus compacte */
+.appartement-col {
+  width: 120px;
+  min-width: 120px;
+}
+
+.appartement-info {
+  padding: 0.4rem !important;
+}
+
+.appartement-nom {
+  font-weight: 600;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.appartement-capacite {
+  font-size: 0.7rem;
+  color: #6c757d;
+}
+
+.appartement-prix {
+  font-size: 0.75rem;
+  color: #28a745;
+  font-weight: 600;
+}
+
+/* Cellules de disponibilité */
+.disponibilite-cell {
+  padding: 0.3rem 0.1rem !important;
+  text-align: center;
+  min-width: 70px;
+}
+
+.disponibilite-indicator {
+  font-size: 0.7rem;
+  display: block;
+  white-space: nowrap;
+}
+
+/* Légende plus compacte */
+.legende-couleurs {
+  padding: 0.5rem 1rem;
+  gap: 1rem;
+}
+
+.legende-item {
+  font-size: 0.8rem;
+}
+
+.couleur-vert,
+.couleur-rouge {
+  width: 16px;
+  height: 16px;
+}
+
+/* En-tête du modal plus compact */
+.periodes-modal-content .modal-header-section {
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem !important;
+}
+
+.periodes-modal-content .modal-header-section h4 {
+  font-size: 1.1rem;
+  margin-bottom: 0.25rem;
+}
+
+.periodes-modal-content .modal-header-section p {
+  font-size: 0.85rem;
+}
+
+/* Version encore plus compacte pour petits écrans */
+@media (max-width: 1200px) {
+  .periodes-tableau {
+    font-size: 0.75rem;
+  }
+
+  .appartement-col {
+    width: 100px;
+    min-width: 100px;
+  }
+
+  .disponibilite-cell {
+    min-width: 60px;
+  }
+
+  .periode-libelle {
+    font-size: 0.7rem;
+  }
+
+  .periode-dates {
+    font-size: 0.6rem;
+  }
+}

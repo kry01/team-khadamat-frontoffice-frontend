@@ -1,0 +1,408 @@
+.demande-pret-container {
+  min-height: 100vh;
+  background: linear-gradient(
+    135deg,
+    rgba(102, 126, 234, 0.05) 0%,
+    rgba(118, 75, 162, 0.05) 100%
+  );
+  padding-top: 10px;
+}
+
+/* Indicateur d'étapes */
+.steps-indicator {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  position: relative;
+}
+
+.steps-indicator::before {
+  content: "";
+  position: absolute;
+  top: 15px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: #dee2e6;
+  z-index: 1;
+}
+
+.step {
+  text-align: center;
+  position: relative;
+  z-index: 2;
+  flex: 1;
+}
+
+.step-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: #dee2e6;
+  color: #6c757d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  margin: 0 auto 8px;
+  transition: all 0.3s ease;
+}
+
+.step-circle.active {
+  background-color: #009bb4;
+  color: white;
+  box-shadow: 0 4px 6px rgba(96, 167, 239, 0.3);
+}
+
+.step span {
+  font-size: 0.8rem;
+  color: #6c757d;
+}
+/* Options de montant */
+.amount-option {
+  border: 2px solid #dee2e6;
+  border-radius: 10px;
+  padding: 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: white;
+}
+
+.amount-option:hover {
+  border-color: #009bb4;
+  transform: scale(1.02);
+}
+
+.amount-option.selected {
+  border-color: #009bb4;
+  background: linear-gradient(
+    135deg,
+    #cff0f5 0%,
+    #ceebef 900%
+  );
+}
+
+/* Options d'échéances */
+.installment-option {
+  border: 2px solid #dee2e6;
+  border-radius: 10px;
+  padding: 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: white;
+}
+
+.installment-option:hover {
+  border-color: #27ae60;
+  transform: scale(1.02);
+}
+
+.installment-option.selected {
+  border-color: #27ae60;
+  background: linear-gradient(
+    135deg,
+    rgba(39, 174, 96, 0.1) 0%,
+    rgba(46, 204, 113, 0.1) 100%
+  );
+}
+
+/* Boîtes d'information */
+.info-box {
+  background: linear-gradient(
+    135deg,
+    rgba(172, 206, 244, 0.05) 0%,
+    rgba(100, 152, 241, 0.05) 100%
+  );
+  border-radius: 12px;
+  padding: 24px;
+  border: 1px solid rgba(102, 126, 234, 0.2);
+}
+
+/* Affichage RIB */
+.rib-display {
+  background: white;
+  border: 2px solid #dee2e6;
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+/* Boutons */
+.btn-primary {
+  background: linear-gradient(135deg, #04426B, #009bb4);
+  border: none;
+  padding: 10px 24px;
+  transition: all 0.3s ease;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px rgba(102, 126, 234, 0.3);
+}
+
+/* Animations des étapes */
+.form-section {
+  animation: fadeIn 0.5s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.recap-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1050;
+  padding: 20px;
+}
+
+.recap-modal {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  max-width: 900px;
+  width: 100%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.recap-modal-header {
+  padding: 1.5rem;
+  border-bottom: 1px solid #dee2e6;
+  background: linear-gradient(135deg, #04426B 0%, #009bb4 100%);
+  color: white;
+  border-radius: 12px 12px 0 0;
+}
+
+.recap-modal-body {
+  padding: 1.5rem;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.recap-modal-footer {
+  padding: 1.5rem;
+  border-top: 1px solid #dee2e6;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  /* justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap; */
+}
+.recap-actions-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Confirmer */
+.btn-confirmer {
+  width: 100%;
+}
+@media (min-width: 768px) {
+  .recap-modal-footer {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .recap-actions-top {
+    gap: 1rem;
+  }
+
+  .btn-confirmer {
+    width: auto;
+    min-width: 200px;
+  }
+}
+
+/* =========================
+   MODE MOBILE (< 768px)
+========================= */
+@media (max-width: 767px) {
+  .btn-confirmer {
+    position: sticky;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border-radius: 0;
+    padding: 1rem;
+    font-size: 1.1rem;
+    z-index: 10;
+  }
+}
+/* Bouton "Modifier les informations" */
+ .btn-outline-secondary {
+  border: 2px solid #6c757d;
+  color: #6c757d;
+  padding: 0.5rem 1.5rem;
+  font-weight: 500;
+  background: white;
+  transition: all 0.3s ease;
+
+}
+
+.btn-outline-secondary:hover {
+  background-color: #6c757d;
+  color: white;
+  border-color: #6c757d;
+}
+
+/* Container pour les 2 boutons de droite */
+.recap-modal-footer > div:last-child {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+/* Boutons "Annuler" et "Confirmer" */
+.recap-modal-footer .btn-secondary {
+  background-color: #6c757d;
+  border: none;
+  color: white;
+ padding: 0.75rem 1.5rem;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.recap-modal-footer .btn-secondary:hover {
+  background-color: #d9206f;
+  transform: translateY(-1px);
+}
+
+.recap-modal-footer .btn-success {
+  background: linear-gradient(135deg, #28a745, #20c997);
+  border: none;
+  color: white;
+  padding: 0.75rem 1.5rem;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.recap-modal-footer .btn-success:hover {
+  background: linear-gradient(135deg, #218838, #1e9e8a);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(40, 167, 69, 0.3);
+}
+
+/* Bouton désactivé */
+.recap-modal-footer .btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+/* Icônes dans les boutons */
+.recap-modal-footer .btn i {
+  font-size: 1.1em;
+  vertical-align: middle;
+}
+
+.recap-modal-footer .btn i.bi-arrow-left {
+  margin-right: 0.5rem;
+}
+
+.recap-modal-footer .btn i.bi-check-circle {
+  margin-right: 0.5rem;
+}
+
+.recap-section {
+  margin-bottom: 2rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.recap-section:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.recap-section-title {
+  color: #495057;
+  font-weight: 600;
+  margin-bottom: 1rem;
+  font-size: 0.8rem;
+}
+
+.recap-item {
+  margin-bottom: 0.75rem;
+  display: flex;
+  justify-content: space-between;
+}
+
+.recap-label {
+  color: #6c757d;
+  font-weight: 500;
+}
+
+.recap-value {
+  color: #212529;
+  font-weight: 400;
+}
+
+.recap-total-box {
+  padding: 1rem;
+  border-radius: 8px;
+  text-align: center;
+  border: 1px solid #dee2e6;
+}
+
+.recap-total-label {
+  font-size: 0.9rem;
+  color: #6c757d;
+  margin-bottom: 0.5rem;
+}
+
+.recap-total-value {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.recap-notice {
+  margin-top: 1rem;
+  padding: 1rem;
+  background-color: #fff3cd;
+  border: 1px solid #ffeaa7;
+  border-radius: 8px;
+}
+/* ///// Modification dans le fichier src/pages/DemandePret.tsx ///// */
+
+.demandes-card-header{
+  background: #f7f9fa;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column !important;
+}
+.demandes-card-header h4, .demandes-card-header h5, .demandes-card-header h6 {
+  font-size: 1.4rem;
+  align-self: flex-start;
+  justify-self: center;
+}
+
+.demandes-card-header .text-end {
+  display: flex;
+  flex-direction: row; /* Boutons côte à côte */
+  gap: 0.5rem;
+  flex-wrap: nowrap;
+  min-width: fit-content;
+  justify-self: flex-end !important;
+  justify-content: flex-end;
+}

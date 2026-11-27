@@ -1,0 +1,308 @@
+/* ScanDocumentEstivageFlow.css */
+
+.scan-document-flow {
+  background-color: #f8f9fa;
+  min-height: 100vh;
+}
+
+/* Flow Header */
+.flow-header {
+  background: white;
+  padding: 1rem 1.5rem;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+/* Step Indicator */
+.step-indicator {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.steps-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+}
+
+.step-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  padding: 8px 16px;
+  border-radius: 8px;
+  transition: all 0.3s ease;
+  flex: 1;
+}
+
+.step-item:hover:not(.disabled) {
+  background: #f0f7fa;
+}
+
+.step-item.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.step-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #e9ecef;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #6c757d;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+
+.step-item.active .step-icon {
+  background: #009bb4;
+  color: white;
+  box-shadow: 0 4px 12px rgba(0, 155, 180, 0.3);
+}
+
+.step-content {
+  flex: 1;
+}
+
+.step-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: #2c3e50;
+}
+
+.step-subtitle {
+  font-size: 12px;
+  color: #6c757d;
+}
+
+.step-item.active .step-title {
+  color: #009bb4;
+}
+
+.step-connector {
+  flex: 1;
+  height: 2px;
+  background: #e9ecef;
+  margin: 0 10px;
+  min-width: 20px;
+}
+
+.step-connector.active {
+  background: #009bb4;
+}
+
+/* Cards */
+.card {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.card-header {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid #e9ecef;
+}
+
+/* Info Cards */
+.info-card {
+  background: white;
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.info-card:hover {
+  border-color: #009bb4;
+  box-shadow: 0 2px 8px rgba(0, 155, 180, 0.1);
+}
+
+/* Invoice Cards */
+.invoice-count-section {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.invoice-card {
+  background: white;
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.invoice-card:hover {
+  border-color: #009bb4;
+  box-shadow: 0 2px 8px rgba(0, 155, 180, 0.08);
+}
+
+.invoice-header {
+  border-bottom: 1px solid #e9ecef;
+}
+
+.invoice-total {
+  color: #28a745;
+}
+
+/* File Upload */
+.file-drop-zone {
+  border: 2px dashed #dee2e6;
+  border-radius: 12px;
+  background: #f8f9fa;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.file-drop-zone:hover {
+  border-color: #009bb4;
+  background: #f0f7fa;
+}
+
+.file-item {
+  background: white;
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.file-item:hover {
+  border-color: #009bb4;
+}
+
+/* Terms Section */
+.terms-section {
+  background: #f8f9fa;
+  border-radius: 8px;
+  border-left: 4px solid #009bb4;
+}
+
+/* Form Controls */
+.form-control:focus {
+  border-color: #009bb4;
+  box-shadow: 0 0 0 3px rgba(0, 155, 180, 0.1);
+}
+
+/* Buttons */
+.btn-primary {
+  background: #009bb4;
+  border-color: #009bb4;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #008399;
+  border-color: #008399;
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-outline-primary {
+  color: #009bb4;
+  border-color: #009bb4;
+}
+
+.btn-outline-primary:hover {
+  background: #009bb4;
+  border-color: #009bb4;
+  color: white;
+}
+
+/* Badges */
+.badge {
+  padding: 0.5rem 0.75rem;
+  border-radius: 20px;
+  font-weight: 500;
+}
+
+.bg-success {
+  background: #28a745 !important;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .step-item {
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 4px;
+    gap: 4px;
+  }
+
+  .step-content {
+    text-align: center;
+  }
+
+  .step-title {
+    font-size: 12px;
+  }
+
+  .step-subtitle {
+    font-size: 10px;
+  }
+
+  .step-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+  }
+
+  .flow-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .card-header {
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .card-header .d-flex {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .card-header .d-flex .btn {
+    width: 100%;
+  }
+
+  .invoices-container .col-md-6 {
+    padding: 0 8px;
+  }
+
+  .file-drop-zone {
+    padding: 2rem !important;
+  }
+}
+
+@media (max-width: 576px) {
+  .container {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .step-indicator {
+    padding: 1rem;
+    overflow-x: auto;
+  }
+
+  .steps-container {
+    min-width: 300px;
+  }
+
+  .invoice-card {
+    padding: 1rem !important;
+  }
+
+  .info-card {
+    padding: 1rem !important;
+  }
+}

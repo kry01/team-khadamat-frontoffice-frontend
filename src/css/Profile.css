@@ -1,0 +1,199 @@
+.profile-container {
+  padding: 2rem 0;
+  min-height: 100vh;
+  background-color: #f8f9fa;
+}
+
+.profile-sidebar {
+  border-radius: 10px;
+  border: none;
+}
+
+.profile-avatar {
+  position: relative;
+  display: inline-block;
+}
+
+.avatar-circle {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #009bb4 0%, #04426b 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+}
+
+.avatar-initials {
+  font-size: 2.5rem;
+  font-weight: bold;
+  color: white;
+}
+
+.online-status {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 3px solid white;
+}
+
+.online-status.online {
+  background-color: #28a745;
+}
+
+.online-status.offline {
+  background-color: #6c757d;
+}
+
+.profile-stats {
+  border-top: 1px solid #e9ecef;
+  border-bottom: 1px solid #e9ecef;
+  padding: 1.5rem 0;
+}
+
+.stat-value {
+  font-size: 1.8rem;
+  font-weight: bold;
+  color: #333;
+}
+
+.stat-label {
+  font-size: 0.9rem;
+  color: #6c757d;
+  margin-top: 0.25rem;
+}
+
+.profile-content {
+  padding-left: 2rem;
+}
+
+@media (max-width: 768px) {
+  .profile-content {
+    padding-left: 0;
+    margin-top: 2rem;
+  }
+}
+
+.session-item {
+  padding: 1rem;
+  border: 1px solid #e9ecef;
+  border-radius: 5px;
+  margin-bottom: 1rem;
+}
+
+.session-item:last-child {
+  margin-bottom: 0;
+}
+
+.tab-content {
+  padding: 1rem 0;
+}
+
+.form-label {
+  font-weight: 500;
+  color: #495057;
+  margin-bottom: 0.5rem;
+}
+
+.card {
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  margin-bottom: 1.5rem;
+}
+
+.card-title {
+  color: #333;
+  font-weight: 600;
+}
+
+/* .btn-primary {
+  background: linear-gradient(135deg, #009bb4 0%, #04426b 100%);
+  border: none;
+  padding: 0.5rem 1.5rem;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, #009bb4 0%, #04426b 100%);
+  transform: translateY(-1px);
+} */
+
+.form-switch .form-check-input {
+  width: 3rem;
+  height: 1.5rem;
+}
+
+.form-switch .form-check-input:checked {
+  background-color: #04426b;
+  border-color: #04426b;
+}
+
+.alert {
+  border-radius: 8px;
+  margin-bottom: 1.5rem;
+}
+
+.table th {
+  font-weight: 600;
+  color: #495057;
+  border-top: none;
+}
+
+.table td {
+  color: #6c757d;
+}
+
+.badge {
+  padding: 0.5rem 0.75rem;
+  font-weight: 500;
+}
+
+.modal-content {
+  border-radius: 10px;
+  border: none;
+}
+
+.modal-header {
+  background-color: #f8f9fa;
+  border-radius: 10px 10px 0 0;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.form-control:disabled {
+  background-color: #f8f9fa;
+  cursor: not-allowed;
+}
+
+.form-control:focus {
+  border-color: #009bb4;
+  box-shadow: 0 0 0 0.2rem #c3ddea;
+}
+
+/* Animation pour les transitions */
+.profile-sidebar {
+  transition: transform 0.3s ease;
+}
+
+.profile-sidebar:hover {
+  transform: translateY(-5px);
+}
+
+/* Responsive adjustments */
+@media (max-width: 576px) {
+  .avatar-circle {
+    width: 80px;
+    height: 80px;
+  }
+  
+  .avatar-initials {
+    font-size: 2rem;
+  }
+  
+  .stat-value {
+    font-size: 1.5rem;
+  }
+}

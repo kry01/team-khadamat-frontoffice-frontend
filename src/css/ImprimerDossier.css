@@ -1,0 +1,331 @@
+.imprimer-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1060;
+  padding: 20px;
+}
+
+.imprimer-modal {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  max-width: 1000px;
+  width: 100%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.imprimer-modal-header {
+  padding: 1.5rem;
+  border-bottom: 2px solid #dee2e6;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border-radius: 12px 12px 0 0;
+}
+
+.imprimer-modal-header h4 {
+  color: white;
+}
+
+.imprimer-modal-body {
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.imprimer-modal-footer {
+  padding: 1.5rem;
+  border-top: 2px solid #dee2e6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Styles d'impression */
+.print-container {
+  padding: 2rem;
+  background: white;
+}
+
+@media print {
+  .print-container {
+    padding: 0;
+    margin: 0;
+  }
+  
+  .no-print {
+    display: none !important;
+  }
+}
+
+.print-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 3px solid #007bff;
+}
+
+.print-header-logo {
+  flex: 0 0 100px;
+}
+
+.logo-placeholder {
+  top: 10px;
+  left: 20px; 
+  width: 50px;
+  height: 50px;
+  z-index: 10;
+}
+
+.logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.print-header-info {
+  flex: 1;
+  text-align: center;
+}
+
+.print-title {
+  color: #2c3e50;
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.print-subtitle {
+  color: #7f8c8d;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.print-header-number {
+  flex: 0 0 150px;
+  text-align: right;
+}
+
+.dossier-number {
+  font-size: 18px;
+  font-weight: bold;
+  color: #e74c3c;
+  margin-bottom: 10px;
+}
+
+.print-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  font-size: 80px;
+  color: rgba(0, 0, 0, 0.05);
+  font-weight: bold;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.print-section {
+  margin-bottom: 2rem;
+  position: relative;
+  z-index: 1;
+}
+
+.print-section-title {
+  color: #2c3e50;
+  font-size: 18px;
+  font-weight: 600;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #3498db;
+  margin-bottom: 20px;
+}
+
+.print-table {
+  width: 100%;
+  margin-bottom: 1rem;
+}
+
+.print-table tr {
+  border-bottom: 1px solid #ecf0f1;
+}
+
+.print-table tr:last-child {
+  border-bottom: none;
+}
+
+.print-label {
+  font-weight: 600;
+  color: #2c3e50;
+  padding: 8px 0;
+  width: 40%;
+}
+
+.print-value {
+  color: #34495e;
+  padding: 8px 0;
+}
+
+.print-card {
+  background: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.print-card-header {
+  background: #e9ecef;
+  padding: 12px 15px;
+  font-weight: 600;
+  color: #495057;
+  border-bottom: 1px solid #dee2e6;
+}
+
+.print-card-body {
+  padding: 15px;
+}
+
+.print-date-large {
+  font-size: 20px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 5px;
+}
+
+.print-note {
+  font-size: 14px;
+  color: #7f8c8d;
+  font-style: italic;
+}
+
+.print-summary-box {
+  padding: 20px;
+  border: 2px solid #dee2e6;
+  border-radius: 8px;
+  text-align: center;
+  background: white;
+}
+
+.print-summary-box.bg-primary {
+  background: linear-gradient(135deg, #007bff, #0056b3);
+  color: white;
+  border: none;
+}
+
+.print-summary-label {
+  font-size: 14px;
+  color: #6c757d;
+  margin-bottom: 10px;
+  font-weight: 500;
+}
+
+.print-summary-box.bg-primary .print-summary-label {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.print-summary-value {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.print-terms {
+  background: #f8f9fa;
+  padding: 20px;
+  border-radius: 8px;
+  border-left: 4px solid #3498db;
+  margin-bottom: 2rem;
+}
+
+.print-terms p {
+  margin-bottom: 1rem;
+  line-height: 1.6;
+}
+
+.print-clause {
+  margin-bottom: 1rem;
+  padding-left: 1rem;
+  border-left: 2px solid #95a5a6;
+  line-height: 1.6;
+}
+
+.print-signatures {
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 2px dashed #bdc3c7;
+}
+
+.signature-box {
+  text-align: center;
+  padding: 20px;
+}
+
+.signature-line {
+  width: 70%;
+  height: 2px;
+  background: #2c3e50;
+  margin: 40px auto 20px;
+}
+
+.signature-label {
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 10px;
+}
+
+.signature-details {
+  color: #7f8c8d;
+  font-size: 14px;
+}
+
+.print-footer {
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 3px solid #2c3e50;
+  font-size: 12px;
+  color: #7f8c8d;
+}
+
+.print-footer-content {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.print-footer-note {
+  text-align: center;
+  font-style: italic;
+  color: #e74c3c;
+  margin-top: 10px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .print-header {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .print-header-number {
+    text-align: center;
+    margin-top: 1rem;
+  }
+  
+  .print-footer-content {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .print-footer-left,
+  .print-footer-right {
+    margin-bottom: 10px;
+  }
+}
