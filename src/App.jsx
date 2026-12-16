@@ -142,6 +142,9 @@ import DetailDemandeSubventionPc from "./pages/DetailDemandeSubventionPc.tsx";
 import ChatbotWidget from "./components/ChatbotWidget.jsx";
 import SubventionPcPrestation from "./pages/SubventionPcPrestation.tsx";
 import SubventionPcFlow from "./pages/SubventionPcFlow.tsx";
+import { PretCatalogPage } from "./pages/pret/PretCatalogPage";
+import { PretDemandeWizardPage } from "./pages/pret/PretDemandeWizardPage";
+import { PretMesDemandesPage } from "./pages/pret/PretMesDemandesPage";
 
 const PROJET_1_LOGIN_URL = import.meta.env.VITE_PROJET_1_LOGIN_URL;
 
@@ -218,6 +221,12 @@ function AppRoutes() {
             {/* Subvention PC : tableau des demandes envoyées et page de détail avec les documents scannés */}
             <Route path="/mes-demandes" element={<MesDemandes />} />
             <Route path="/subvention-pc/details" element={<DetailDemandeSubventionPc />} />
+
+            {/* Module Prêts & Dons — Parcours dynamique Adhérent */}
+            <Route path="/pret" element={<PretCatalogPage />} />
+            <Route path="/pret/demande/:versionId" element={<PretDemandeWizardPage />} />
+            <Route path="/pret/mes-demandes" element={<PretMesDemandesPage />} />
+            <Route path="/pret/mes-demandes/:demandeId" element={<PretMesDemandesPage />} />
         </Routes>
     );
 }

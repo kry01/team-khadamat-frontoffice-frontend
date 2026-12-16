@@ -257,6 +257,9 @@ const EspacePersonnel: React.FC = () => {
             else if (code === "PC") {
                 navigate("/subvention-pc", { state: { templateId, matricule } });
             }
+            else if (code === "PRET" || code?.startsWith("PRET")) {
+                navigate("/pret");
+            }
             else {
                 navigate("/template-details", { state: { templateId, matricule } });
             }
@@ -444,6 +447,52 @@ const EspacePersonnel: React.FC = () => {
                 <div className="header-section">
                     <h3>Bonjour {adherent?.genre === 'M' ? 'M.' : adherent?.genre === 'F' ? 'Mme' : ''}  {adherent?.nom_adherent || adherent?.prenom_adherent || 'Cher adhérent'}</h3>
                     <p className="subtitle">Gérez vos demandes de prestations</p>
+                </div>
+
+                {/* Accès direct au module Prêts & Dons */}
+                <div
+                    style={{
+                        maxWidth: 960,
+                        margin: "0 auto 20px",
+                        padding: "16px 22px",
+                        borderRadius: 14,
+                        background: "linear-gradient(135deg, #005779 0%, #00729e 100%)",
+                        color: "#ffffff",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 16,
+                        flexWrap: "wrap",
+                        boxShadow: "0 4px 14px rgba(0, 87, 121, 0.18)",
+                    }}
+                >
+                    <div>
+                        <div style={{ fontSize: 18, fontWeight: 700 }}>
+                            <i className="bi bi-wallet2 me-2" />
+                            Prêts &amp; Dons FOS-MEF
+                        </div>
+                        <div style={{ fontSize: 13.5, opacity: 0.92 }}>
+                            Consultez les prêts et dons publiés, vérifiez votre éligibilité et suivez vos demandes en ligne.
+                        </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                        <button
+                            type="button"
+                            className="btn btn-light fw-semibold"
+                            style={{ color: "#005779", borderRadius: 10 }}
+                            onClick={() => navigate("/pret/mes-demandes")}
+                        >
+                            <i className="bi bi-file-earmark-text me-1" /> Mes demandes
+                        </button>
+                        <button
+                            type="button"
+                            className="btn fw-semibold"
+                            style={{ background: "#d9006b", color: "#fff", borderRadius: 10, border: "none" }}
+                            onClick={() => navigate("/pret")}
+                        >
+                            Accéder aux Prêts &amp; Dons <i className="bi bi-arrow-right ms-1" />
+                        </button>
+                    </div>
                 </div>
 
                 <div className="templates-section">

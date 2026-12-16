@@ -1,5 +1,5 @@
 // contexts/AuthContext.jsx
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
 import apiClient from '../api/api';
 import AuthService from '../api/AuthService';
 
@@ -12,6 +12,7 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [error, setError] = useState(null);
+  const authInitStartedRef = useRef(false);
 
   // useEffect(() => {
   //   const initAuth = async () => {
@@ -120,6 +121,9 @@ export const AuthProvider = ({ children }) => {
   // }, []);
 
   useEffect(() => {
+    if (authInitStartedRef.current) return;
+    authInitStartedRef.current = true;
+
     const initAuth = async () => {
 
       // ✅ 1. Vérifier le code SSO EN PREMIER, avant tout
