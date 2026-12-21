@@ -361,6 +361,12 @@ export const PretDemandeWizardPage: React.FC = () => {
             if (instalments < activeRepayment.minInstalments || instalments > activeRepayment.maxInstalments) {
                 return `Le nombre d’échéances doit être entre ${activeRepayment.minInstalments} et ${activeRepayment.maxInstalments}.`;
             }
+            if (simulation && simulation.qcApplicable && simulation.qcCompliant === false) {
+                return (
+                    simulation.qcMessage ||
+                    'Quotité cessible insuffisante après prélèvement de cette échéance. Veuillez augmenter le nombre d’échéances ou réduire le montant.'
+                );
+            }
         }
         if (st === 'CUSTOM_FIELDS') {
             for (const p of saisieParams) {
@@ -658,9 +664,78 @@ export const PretDemandeWizardPage: React.FC = () => {
                 )}
 
                 {simulation && (
-                    <div style={{ marginTop: 12, fontSize: 13.5, color: 'var(--pfo-navy)' }}>
-                        Échéance estimée : <strong>{formatDh(simulation.instalmentAmount)}</strong> · Net à virer :{' '}
-                        <strong style={{ color: 'var(--pfo-success)' }}>{formatDh(simulation.netDisbursed)}</strong>
+                    <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <div style={{ fontSize: 13.5, color: 'var(--pfo-navy)' }}>
+                            Échéance estimée : <strong>{formatDh(simulation.instalmentAmount)}</strong> · Net à virer :{' '}
+                            <strong style={{ color: 'var(--pfo-success)' }}>{formatDh(simulation.netDisbursed)}</strong>
+                            {simulation.firstDueDate && (
+                                <span style={{ color: 'var(--pfo-muted)', marginLeft: 8 }}>
+                                    · 1ère échéance : <strong>{simulation.firstDueDate}</strong>
+                                </span>
+                            )}
+                        </div>
+
+                        {simulation.maxInstalmentsByRetirement !== null &&
+                            simulation.maxInstalmentsByRetirement !== undefined &&
+                            simulation.maxInstalmentsByRetirement <= activeRepayment.maxInstalments && (
+                                <div
+                                    style={{
+                                        fontSize: 12.5,
+                                        color: 'var(--pfo-muted)',
+                                        background: '#f8fafc',
+                                        border: '1px solid #e2e8f0',
+                                        borderRadius: 8,
+                                        padding: '8px 12px',
+                                    }}
+                                >
+                                    Plafond ajusté selon votre date de retraite : maximum{' '}
+                                    <strong>{simulation.maxInstalmentsByRetirement}</strong> échéance(s) sur prime
+                                    (la dernière prime précédant la date de retraite n’est pas comptabilisée).
+                                </div>
+                            )}
+
+                        {simulation.qcApplicable && (
+                            <div
+                                style={{
+                                    borderRadius: 9,
+                                    padding: '10px 14px',
+                                    fontSize: 13,
+                                    background: simulation.qcCompliant === false ? '#fef2f2' : '#f0fdf4',
+                                    border:
+                                        simulation.qcCompliant === false
+                                            ? '1px solid #fecaca'
+                                            : '1px solid #bbf7d0',
+                                    color: simulation.qcCompliant === false ? '#991b1b' : '#166534',
+                                }}
+                            >
+                                <div style={{ fontWeight: 700, marginBottom: 4 }}>
+                                    {simulation.qcCompliant === false
+                                        ? 'Quotité cessible insuffisante pour cette échéance'
+                                        : 'Quotité cessible conforme'}
+                                </div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12.5 }}>
+                                    {simulation.currentQc != null && (
+                                        <span>
+                                            QC actuelle : <strong>{formatDh(simulation.currentQc)}</strong>
+                                        </span>
+                                    )}
+                                    {simulation.qcAfterInstalment != null && (
+                                        <span>
+                                            QC restante après échéance :{' '}
+                                            <strong>{formatDh(simulation.qcAfterInstalment)}</strong>
+                                        </span>
+                                    )}
+                                    {simulation.qcThreshold != null && (
+                                        <span>
+                                            Seuil requis : <strong>&gt; {formatDh(simulation.qcThreshold)}</strong>
+                                        </span>
+                                    )}
+                                </div>
+                                {simulation.qcCompliant === false && simulation.qcMessage && (
+                                    <div style={{ marginTop: 6 }}>{simulation.qcMessage}</div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

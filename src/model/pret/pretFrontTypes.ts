@@ -214,6 +214,13 @@ export interface AmortizationPreview {
     firstDueDate?: string | null;
     lastDueDate?: string | null;
     schedule: AmortizationLine[];
+    qcApplicable?: boolean;
+    currentQc?: number | null;
+    qcAfterInstalment?: number | null;
+    qcThreshold?: number | null;
+    qcCompliant?: boolean;
+    qcMessage?: string | null;
+    maxInstalmentsByRetirement?: number | null;
 }
 
 export interface UploadedFileResponse {
