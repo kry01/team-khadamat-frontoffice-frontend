@@ -1533,6 +1533,29 @@ export const PretDemandeWizardPage: React.FC = () => {
         );
     }
 
+    if ((detail.prestation.versionStatus || '').toUpperCase() === 'CLOTUREE') {
+        return (
+            <div className="pfo-panel">
+                <div className="pfo-note warning" style={{ marginBottom: 18 }}>
+                    <PretIcon name="info" size={18} />
+                    <div>
+                        <strong>Cette prestation est clôturée</strong>
+                        <p>
+                            Il n’est plus possible de déposer une nouvelle demande pour cette
+                            campagne.
+                        </p>
+                    </div>
+                </div>
+                <Link
+                    to={`/pret/prestations/${detail.prestation.versionId}`}
+                    className="pfo-btn secondary"
+                >
+                    Retour à la prestation
+                </Link>
+            </div>
+        );
+    }
+
     if (!detail.eligibility.eligible) {
         return (
             <div className="pfo-panel">

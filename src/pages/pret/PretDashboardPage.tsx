@@ -8,7 +8,6 @@ import {
     formatFormulaAmount,
     formatFormulaSummaryMeta,
     listSavedDrafts,
-    readWizardDraftStep,
     tagKindClass,
 } from './pretFrontUtils';
 
@@ -48,43 +47,22 @@ export const PretDashboardPage: React.FC = () => {
         [demandes]
     );
 
-    const eligibleCount = useMemo(
-        () => catalog.filter((c) => c.eligibility?.eligible).length,
-        [catalog]
-    );
+    const latestPrestation = useMemo(() => {
+        if (catalog.length === 0) return null;
+        const openActive = catalog.filter(
+            (c) => c.active !== false && (c.versionStatus || '').toUpperCase() === 'PUBLIEE'
+        );
+        const pool = openActive.length > 0 ? openActive : catalog.filter((c) => c.active !== false);
+        const source = pool.length > 0 ? pool : catalog;
+        return [...source].sort((a, b) => {
+            const da = a.startDate || '';
+            const db = b.startDate || '';
+            if (db !== da) return db.localeCompare(da);
+            return b.versionId - a.versionId;
+        })[0];
+    }, [catalog]);
 
-    const totalActionsCount = actionNeededDemandes.length + savedDrafts.length;
-
-    const firstActionBanner = useMemo(() => {
-        if (actionNeededDemandes.length > 0) {
-            const first = actionNeededDemandes[0];
-            const isRescan = (first.expectedMemberAction || '').toUpperCase() === 'RESCAN_DOC';
-            return {
-                title:
-                    actionNeededDemandes.length === 1
-                        ? `Action requise sur votre dossier ${first.dossierNumber}`
-                        : `Vous avez ${actionNeededDemandes.length} dossiers nécessitant votre intervention`,
-                description: isRescan
-                    ? 'Le gestionnaire métier vous invite à déposer un nouveau scan PDF pour poursuivre l’instruction.'
-                    : 'Accord préliminaire obtenu : veuillez déposer vos pièces complémentaires (Phase 2).',
-                ctaLabel: 'Ouvrir le dossier',
-                to: `/pret/mes-demandes/${first.id}`,
-            };
-        }
-        if (savedDrafts.length > 0) {
-            const draft = savedDrafts[0];
-            const item = catalog.find((c) => c.versionId === draft.versionId);
-            return {
-                title: `Demande en cours de saisie${item ? ` — ${item.label}` : ''}`,
-                description: `Votre progression a été enregistrée automatiquement (étape ${
-                    draft.stepIdx + 1
-                }${item ? ` sur ${item.frontStepsCount}` : ''}). Vous pouvez la reprendre à tout moment.`,
-                ctaLabel: 'Reprendre ma demande',
-                to: `/pret/demande/${draft.versionId}`,
-            };
-        }
-        return null;
-    }, [actionNeededDemandes, savedDrafts, catalog]);
+    const totalIncompleteCount = savedDrafts.length + actionNeededDemandes.length;
 
     if (loading) {
         return (
@@ -105,26 +83,17 @@ export const PretDashboardPage: React.FC = () => {
                 <div>
                     <h1>{greetingName}</h1>
                     <p>
-                        {profile
-                            ? `Profil ${
-                                  profile.population === 'RETIRED' ? 'Retraité' : 'Actif'
-                              } · ${profile.gradeLabel || 'Adhérent'} · PPR ${
-                                  profile.matricule
-                              }. Consultez les prestations ouvertes, simulez vos mensualités et suivez vos dossiers.`
-                            : 'Consultez les prestations Prêts & Dons publiées, vérifiez votre éligibilité et suivez vos demandes en ligne.'}
+                        Consultez les prestations Prêts &amp; Dons adaptées à votre profil, simulez
+                        vos échéances et suivez vos dossiers en ligne.
                     </p>
                 </div>
                 <div className="pfo-actions">
-                    <button
-                        type="button"
-                        className="pfo-btn secondary"
-                        onClick={refreshAll}
-                    >
+                    <button type="button" className="pfo-btn secondary" onClick={refreshAll}>
                         <PretIcon name="refresh" size={16} />
                         <span>Actualiser</span>
                     </button>
                     <Link to="/pret/simulation" className="pfo-btn">
-                        <PretIcon name="chart" size={16} />
+                        <PretIcon name="chart" size={16}/>
                         <span>Simuler un prêt</span>
                     </Link>
                 </div>
@@ -137,19 +106,6 @@ export const PretDashboardPage: React.FC = () => {
                         <strong>Erreur de chargement</strong>
                         <p>{error}</p>
                     </div>
-                </div>
-            )}
-
-            {firstActionBanner && (
-                <div className="pfo-alert-action">
-                    <div>
-                        <h3>{firstActionBanner.title}</h3>
-                        <p>{firstActionBanner.description}</p>
-                    </div>
-                    <Link to={firstActionBanner.to} className="pfo-btn">
-                        <span>{firstActionBanner.ctaLabel}</span>
-                        <PretIcon name="arrow" size={16} />
-                    </Link>
                 </div>
             )}
 
@@ -166,15 +122,13 @@ export const PretDashboardPage: React.FC = () => {
 
                 <div className="pfo-metric">
                     <div className="pfo-metric-label">
-                        <span>Actions attendues</span>
+                        <span>Demandes non finalisées</span>
                         <PretIcon name="bell" size={18} />
                     </div>
-                    <strong>{totalActionsCount}</strong>
+                    <strong>{totalIncompleteCount}</strong>
                     <small>
-                        {actionNeededDemandes.length > 0
-                            ? `${actionNeededDemandes.length} dossier(s) à compléter`
-                            : savedDrafts.length > 0
-                            ? `${savedDrafts.length} brouillon(s) sauvegardé(s)`
+                        {totalIncompleteCount > 0
+                            ? 'Brouillons ou pièces attendues'
                             : 'Aucune action en attente'}
                     </small>
                 </div>
@@ -194,213 +148,230 @@ export const PretDashboardPage: React.FC = () => {
                         <PretIcon name="wallet" size={18} />
                     </div>
                     <strong>{catalog.length}</strong>
-                    <small>
-                        {eligibleCount} éligible{eligibleCount > 1 ? 's' : ''} à votre profil
-                    </small>
+                    <small>Adaptées à votre échelle</small>
                 </div>
             </div>
 
-            {/* Available Prestations Strip */}
-            <div className="pfo-subsection-title">
-                <span>Prestations Prêts &amp; Dons disponibles</span>
-                <Link to="/pret/prestations" className="pfo-textlink">
-                    <span>Voir tout le catalogue ({catalog.length})</span>
-                    <PretIcon name="arrow" size={15} />
-                </Link>
-            </div>
-
-            {catalog.length === 0 ? (
-                <div className="pfo-panel" style={{ marginBottom: 26 }}>
-                    <div className="pfo-empty">
-                        <PretIcon name="layers" size={34} />
-                        <h3>Aucune prestation publiée pour le moment</h3>
-                        <p>
-                            Les campagnes de prêts et dons publiées par la Fondation apparaîtront
-                            automatiquement ici.
-                        </p>
+            {/* Two Main Sections: Latest Published Prestation + Incomplete Demandes */}
+            <div className="pfo-grid-2" style={{ alignItems: 'start' }}>
+                {/* Section 1: Dernière prestation publiée */}
+                <section className="pfo-panel">
+                    <div className="pfo-panel-head">
+                        <h2>Dernière prestation publiée</h2>
+                        <Link to="/pret/prestations" className="pfo-textlink">
+                            <span>Toutes les prestations</span>
+                            <PretIcon name="arrow" size={15} />
+                        </Link>
                     </div>
-                </div>
-            ) : (
-                <div className="pfo-loans-strip" style={{ marginBottom: 28 }}>
-                    {catalog.slice(0, 6).map((item) => {
-                        const formula = item.resolvedFormula;
-                        const isDon = (formula?.benefitKind || item.nature) === 'DON';
-                        const eligible = Boolean(item.eligibility?.eligible);
-                        const savedStep = readWizardDraftStep(
-                            profile?.matricule,
-                            item.versionId,
-                            item.frontStepsCount
-                        );
-                        const tileColor = isDon ? 'success' : item.color || 'pink';
+
+                    {!latestPrestation ? (
+                        <div className="pfo-empty" style={{ padding: '28px 16px' }}>
+                            <PretIcon name="layers" size={32} />
+                            <h3>Aucune prestation publiée</h3>
+                            <p style={{ marginBottom: 0 }}>
+                                Les campagnes de prêts et dons correspondant à votre échelle
+                                apparaîtront ici dès leur publication.
+                            </p>
+                        </div>
+                    ) : (() => {
+                        const formula = latestPrestation.resolvedFormula;
+                        const isDon =
+                            (formula?.benefitKind || latestPrestation.nature || '').toUpperCase() ===
+                            'DON';
+                        const tileColor = isDon ? 'success' : latestPrestation.color || 'pink';
+                        const openTarget = () =>
+                            navigate(`/pret/prestations/${latestPrestation.versionId}`);
 
                         return (
                             <article
-                                key={item.versionId}
-                                className={`pfo-loan-tile ${tileColor}`}
+                                role="button"
+                                tabIndex={0}
+                                className={`pfo-loan-tile clickable ${tileColor}`}
+                                onClick={openTarget}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        openTarget();
+                                    }
+                                }}
                             >
                                 <div className="pfo-loan-tile-head">
                                     <span className="pfo-loan-rate-badge">
                                         {isDon
                                             ? 'Don'
-                                            : Number(item.annualRate || 0) === 0
-                                            ? 'Taux 0 %'
-                                            : `Taux ${item.annualRate} %`}
+                                            : Number(latestPrestation.annualRate || 0) === 0
+                                            ? 'Prêt · Taux 0 %'
+                                            : `Prêt · ${latestPrestation.annualRate} %`}
                                     </span>
-                                    <span className={`pfo-tag ${eligible ? '' : 'danger'}`}>
-                                        {eligible ? 'Éligible' : 'Non éligible'}
-                                    </span>
+                                    {latestPrestation.badge && (
+                                        <span className="pfo-tag neutral">
+                                            {latestPrestation.badge}
+                                        </span>
+                                    )}
                                 </div>
 
-                                <h3>{item.label}</h3>
-                                <p className="pfo-loan-desc">
-                                    {item.tagline || item.description || item.campaignTitle}
-                                </p>
+                                <h3>{latestPrestation.label}</h3>
+                                <div
+                                    style={{
+                                        fontSize: 13,
+                                        color: 'var(--muted)',
+                                        marginBottom: 14,
+                                    }}
+                                >
+                                    {latestPrestation.campaignTitle}
+                                    {latestPrestation.startDate
+                                        ? ` · Publiée le ${formatDateFr(latestPrestation.startDate)}`
+                                        : ''}
+                                </div>
 
                                 <div className="pfo-loan-formula-box">
                                     <div className="pfo-formula-amount">
                                         {formatFormulaAmount(formula)}
                                     </div>
                                     <div className="pfo-formula-meta">
-                                        {formatFormulaSummaryMeta(item)} · {item.frontStepsCount} étapes
+                                        {formatFormulaSummaryMeta(latestPrestation)} ·{' '}
+                                        {latestPrestation.frontStepsCount} étapes
                                     </div>
                                 </div>
 
                                 <div className="pfo-loan-tile-actions">
-                                    {item.activeRequestId ? (
-                                        <button
-                                            type="button"
-                                            className="pfo-btn navy small"
-                                            onClick={() =>
-                                                navigate(`/pret/mes-demandes/${item.activeRequestId}`)
-                                            }
-                                        >
-                                            <PretIcon name="file" size={14} />
-                                            <span>Suivre</span>
-                                        </button>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            className="pfo-btn small"
-                                            disabled={!eligible}
-                                            onClick={() =>
-                                                navigate(`/pret/demande/${item.versionId}`)
-                                            }
-                                        >
-                                            <PretIcon name="plus" size={14} />
-                                            <span>
-                                                {savedStep
-                                                    ? `Reprendre (${savedStep}/${item.frontStepsCount})`
-                                                    : 'Demander'}
-                                            </span>
-                                        </button>
-                                    )}
-
-                                    <Link
-                                        to={`/pret/simulation?versionId=${item.versionId}`}
-                                        className="pfo-btn secondary small"
-                                    >
-                                        Simuler
-                                    </Link>
-
-                                    <Link
-                                        to={`/pret/prestations/${item.versionId}`}
-                                        className="pfo-textlink"
-                                        style={{ marginLeft: 'auto' }}
-                                    >
-                                        <span>Détails</span>
-                                        <PretIcon name="chevron" size={14} />
-                                    </Link>
+                                    <span className="pfo-textlink" style={{ marginLeft: 'auto' }}>
+                                        <span>Ouvrir la prestation</span>
+                                        <PretIcon name="arrow" size={15} />
+                                    </span>
                                 </div>
                             </article>
                         );
-                    })}
-                </div>
-            )}
+                    })()}
+                </section>
 
-            {/* Recent Demandes Table */}
-            <div className="pfo-tablebox">
-                <div className="pfo-table-heading">
-                    <h2>Mes demandes récentes</h2>
-                    <Link to="/pret/mes-demandes" className="pfo-textlink">
-                        <span>Voir toutes mes demandes ({demandes.length})</span>
-                        <PretIcon name="arrow" size={15} />
-                    </Link>
-                </div>
+                {/* Section 2: Demandes non finalisées */}
+                <section className="pfo-panel">
+                    <div className="pfo-panel-head">
+                        <h2>Demandes non finalisées ({totalIncompleteCount})</h2>
+                        <Link to="/pret/mes-demandes" className="pfo-textlink">
+                            <span>Mes demandes</span>
+                            <PretIcon name="arrow" size={15} />
+                        </Link>
+                    </div>
 
-                <div className="pfo-table-scroll">
-                    <table className="pfo-table">
-                        <thead>
-                            <tr>
-                                <th>Dossier</th>
-                                <th>Prestation</th>
-                                <th>Montant</th>
-                                <th>Statut</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {demandes.length === 0 ? (
-                                <tr>
-                                    <td colSpan={5}>
-                                        <div className="pfo-empty">
-                                            <PretIcon name="file" size={32} />
-                                            <h3>Aucune demande déposée</h3>
-                                            <p>
-                                                Choisissez une prestation éligible ci-dessus ou lancez une
-                                                simulation pour démarrer votre premier dossier.
-                                            </p>
-                                            <Link to="/pret/prestations" className="pfo-btn small">
-                                                Explorer les prestations
-                                            </Link>
+                    {totalIncompleteCount === 0 ? (
+                        <div className="pfo-empty" style={{ padding: '28px 16px' }}>
+                            <PretIcon name="check" size={32} />
+                            <h3>Aucune demande en attente</h3>
+                            <p style={{ marginBottom: 0 }}>
+                                Vous n’avez aucun brouillon en cours ni pièce complémentaire à
+                                transmettre.
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="pfo-stack" style={{ gap: 12 }}>
+                            {savedDrafts.map((draft) => {
+                                const prest = catalog.find((c) => c.versionId === draft.versionId);
+                                if (!prest) return null;
+                                return (
+                                    <div
+                                        key={`draft-${draft.versionId}`}
+                                        className="pfo-soft-block pfo-spread"
+                                    >
+                                        <div style={{ minWidth: 0 }}>
+                                            <div
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: 8,
+                                                    flexWrap: 'wrap',
+                                                    marginBottom: 4,
+                                                }}
+                                            >
+                                                <strong
+                                                    style={{
+                                                        color: 'var(--fos-navy)',
+                                                        fontSize: 14.5,
+                                                    }}
+                                                >
+                                                    {prest.label}
+                                                </strong>
+                                                <span className="pfo-tag pink">Brouillon</span>
+                                            </div>
+                                            <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                                                {prest.campaignTitle} · Étape {draft.stepIdx + 1} sur{' '}
+                                                {prest.frontStepsCount}
+                                            </div>
                                         </div>
-                                    </td>
-                                </tr>
-                            ) : (
-                                demandes.slice(0, 6).map((d) => {
-                                    const needsAction = ['RESCAN_DOC', 'UPLOAD_PHASE2_DOC'].includes(
-                                        (d.expectedMemberAction || '').toUpperCase()
-                                    );
-                                    return (
-                                        <tr key={d.id}>
-                                            <td>
-                                                <strong>{d.dossierNumber}</strong>
-                                                <span className="sub">
-                                                    {formatDateFr(d.submittedDate)}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <strong>{d.prestationLabel}</strong>
-                                                {d.campaignTitle && (
-                                                    <span className="sub">{d.campaignTitle}</span>
-                                                )}
-                                            </td>
-                                            <td className="pfo-amount">
-                                                <strong>{formatDh(d.requestedAmount)}</strong>
-                                            </td>
-                                            <td>
-                                                <span className={`pfo-tag ${tagKindClass(d.badgeKind)}`}>
+                                        <div className="pfo-actions">
+                                            <button
+                                                type="button"
+                                                className="pfo-btn small"
+                                                onClick={() =>
+                                                    navigate(`/pret/demande/${draft.versionId}`)
+                                                }
+                                            >
+                                                <span>Reprendre</span>
+                                                <PretIcon name="arrow" size={14} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+
+                            {actionNeededDemandes.map((d) => {
+                                const isRescan =
+                                    (d.expectedMemberAction || '').toUpperCase() === 'RESCAN_DOC';
+                                return (
+                                    <div
+                                        key={`action-${d.id}`}
+                                        className="pfo-soft-block pfo-spread"
+                                    >
+                                        <div style={{ minWidth: 0 }}>
+                                            <div
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: 8,
+                                                    flexWrap: 'wrap',
+                                                    marginBottom: 4,
+                                                }}
+                                            >
+                                                <strong
+                                                    style={{
+                                                        color: 'var(--fos-navy)',
+                                                        fontSize: 14.5,
+                                                    }}
+                                                >
+                                                    {d.prestationLabel}
+                                                </strong>
+                                                <span
+                                                    className={`pfo-tag ${tagKindClass(
+                                                        d.badgeKind || 'warning'
+                                                    )}`}
+                                                >
                                                     {d.frontStatusLabel}
                                                 </span>
-                                            </td>
-                                            <td>
-                                                <Link
-                                                    to={`/pret/mes-demandes/${d.id}`}
-                                                    className={`pfo-btn small ${
-                                                        needsAction ? '' : 'secondary'
-                                                    }`}
-                                                >
-                                                    <span>
-                                                        {needsAction ? 'Compléter' : 'Suivre'}
-                                                    </span>
-                                                </Link>
-                                            </td>
-                                        </tr>
-                                    );
-                                })
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                                            </div>
+                                            <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                                                Dossier {d.dossierNumber} ·{' '}
+                                                {formatDh(d.requestedAmount)} ·{' '}
+                                                {isRescan
+                                                    ? 'Nouveau scan PDF requis'
+                                                    : 'Pièces complémentaires requises'}
+                                            </div>
+                                        </div>
+                                        <div className="pfo-actions">
+                                            <Link
+                                                to={`/pret/mes-demandes/${d.id}`}
+                                                className="pfo-btn small"
+                                            >
+                                                <span>Compléter</span>
+                                                <PretIcon name="arrow" size={14} />
+                                            </Link>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </section>
             </div>
         </div>
     );

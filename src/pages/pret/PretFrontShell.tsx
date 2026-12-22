@@ -199,11 +199,6 @@ export const PretFrontLayout: React.FC = () => {
                     </div>
 
                     <div className="pfo-header-right">
-                        <Link to="/espace-personnel" className="pfo-btn secondary small">
-                            <PretIcon name="home" size={15} />
-                            <span>Espace Personnel</span>
-                        </Link>
-
                         <div className="pfo-user-menu" ref={dropdownRef}>
                             <button
                                 type="button"
@@ -215,7 +210,6 @@ export const PretFrontLayout: React.FC = () => {
                                 <span className="pfo-avatar">{getInitials(displayName)}</span>
                                 <span className="pfo-user-meta">
                                     <strong>{displayName}</strong>
-                                    <small>{matricule ? `PPR ${matricule}` : populationLabel}</small>
                                 </span>
                                 <PretIcon name="chevronDown" size={16} />
                             </button>
@@ -271,15 +265,9 @@ export const PretFrontLayout: React.FC = () => {
                         onClick={() => setMobileMenuOpen(false)}
                     />
                     <aside className={`pfo-sidebar${mobileMenuOpen ? ' open' : ''}`}>
-                        <div className="pfo-identity">
-                            <span className="pfo-avatar">{getInitials(displayName)}</span>
-                            <div className="pfo-identity-text">
-                                <strong title={displayName}>{displayName}</strong>
-                                <small>{populationLabel}</small>
-                            </div>
+                        <div className="pfo-side-group" style={{ marginTop: 4 }}>
+                            Mon espace Prêts &amp; Dons
                         </div>
-
-                        <div className="pfo-side-group">Mon espace Prêts &amp; Dons</div>
                         <nav className="pfo-side-nav" aria-label="Navigation Prêts et Dons">
                             {navItems.map((item) => (
                                 <NavLink

@@ -100,6 +100,8 @@ export interface CatalogPrestation {
     frontStepsCount: number;
     activeRequestId?: number | null;
     activeRequestStatus?: string | null;
+    active?: boolean;
+    versionStatus?: 'PUBLIEE' | 'CLOTUREE' | string;
 }
 
 export interface RepaymentOption {

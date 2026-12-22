@@ -35,19 +35,31 @@ export const PretSimulationPage: React.FC = () => {
     const [showSchedule, setShowSchedule] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    const simulatableCatalog = useMemo(
+        () =>
+            catalog.filter(
+                (c) => c.active !== false && (c.versionStatus || '').toUpperCase() === 'PUBLIEE'
+            ),
+        [catalog]
+    );
+
     // Initialize default selected prestation from catalog
     useEffect(() => {
-        if (catalog.length === 0) return;
+        if (simulatableCatalog.length === 0) return;
         const fromQuery = queryVersionId ? Number(queryVersionId) : null;
-        if (fromQuery && catalog.some((c) => c.versionId === fromQuery)) {
+        if (fromQuery && simulatableCatalog.some((c) => c.versionId === fromQuery)) {
             setSelectedVersionId(fromQuery);
             return;
         }
-        if (!selectedVersionId || !catalog.some((c) => c.versionId === selectedVersionId)) {
-            const firstEligible = catalog.find((c) => c.eligibility?.eligible) || catalog[0];
+        if (
+            !selectedVersionId ||
+            !simulatableCatalog.some((c) => c.versionId === selectedVersionId)
+        ) {
+            const firstEligible =
+                simulatableCatalog.find((c) => c.eligibility?.eligible) || simulatableCatalog[0];
             setSelectedVersionId(firstEligible.versionId);
         }
-    }, [catalog, queryVersionId, selectedVersionId]);
+    }, [simulatableCatalog, queryVersionId, selectedVersionId]);
 
     // Load catalog detail whenever selectedVersionId changes
     useEffect(() => {
@@ -230,7 +242,7 @@ export const PretSimulationPage: React.FC = () => {
         );
     }
 
-    if (catalog.length === 0) {
+    if (simulatableCatalog.length === 0) {
         return (
             <div>
                 <div className="pfo-heading">
@@ -297,7 +309,7 @@ export const PretSimulationPage: React.FC = () => {
                                     setSearchParams({ versionId: String(nextId) }, { replace: true });
                                 }}
                             >
-                                {catalog.map((c) => (
+                                {simulatableCatalog.map((c) => (
                                     <option key={c.versionId} value={c.versionId}>
                                         {c.label} — {c.campaignTitle}
                                         {!c.eligibility?.eligible ? ' (Non éligible)' : ''}

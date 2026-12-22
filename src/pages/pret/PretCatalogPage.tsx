@@ -8,44 +8,139 @@ import {
     readWizardDraftStep,
 } from './pretFrontUtils';
 
-type FilterMode = 'ALL' | 'PRET' | 'DON' | 'ELIGIBLE';
+type NatureFilter = 'ALL' | 'PRET' | 'DON';
+type StatusFilter = 'ALL' | 'OPEN' | 'CLOSED' | 'UNAVAILABLE';
+type RateFilter = 'ALL' | 'ZERO' | 'POSITIVE';
+type ActivityFilter = 'ALL' | 'WITH_REQUEST' | 'WITH_DRAFT' | 'NO_REQUEST';
+type SortMode = 'DEFAULT' | 'RECENT' | 'AMOUNT_DESC' | 'AMOUNT_ASC' | 'NAME_ASC';
 
 export const PretCatalogPage: React.FC = () => {
     const navigate = useNavigate();
-    const { profile, catalog, loading, error, refreshAll } = usePretFront();
+    const { profile, catalog, demandes, loading, error, refreshAll } = usePretFront();
 
     const [search, setSearch] = useState('');
-    const [filter, setFilter] = useState<FilterMode>('ALL');
+    const [natureFilter, setNatureFilter] = useState<NatureFilter>('ALL');
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+    const [typeFilter, setTypeFilter] = useState<string>('ALL');
+    const [rateFilter, setRateFilter] = useState<RateFilter>('ALL');
+    const [activityFilter, setActivityFilter] = useState<ActivityFilter>('ALL');
+    const [sortMode, setSortMode] = useState<SortMode>('DEFAULT');
+    const [unavailableModalLabel, setUnavailableModalLabel] = useState<string | null>(null);
 
-    const filteredCatalog = useMemo(() => {
-        const q = search.trim().toLowerCase();
-        return catalog.filter((item) => {
-            const resolvedKind = (item.resolvedFormula?.benefitKind || item.nature || '').toUpperCase();
-            if (filter === 'PRET' && resolvedKind === 'DON') return false;
-            if (filter === 'DON' && resolvedKind !== 'DON') return false;
-            if (filter === 'ELIGIBLE' && !item.eligibility?.eligible) return false;
-            if (!q) return true;
-            return (
-                item.label.toLowerCase().includes(q) ||
-                (item.campaignTitle || '').toLowerCase().includes(q) ||
-                (item.description || '').toLowerCase().includes(q) ||
-                (item.code || '').toLowerCase().includes(q)
-            );
-        });
-    }, [catalog, search, filter]);
+    const availableTypes = useMemo(() => {
+        const set = new Set<string>();
+        for (const item of catalog) {
+            if (item.typeLabel && item.typeLabel.trim()) {
+                set.add(item.typeLabel.trim());
+            }
+        }
+        return Array.from(set).sort((a, b) => a.localeCompare(b, 'fr'));
+    }, [catalog]);
 
     const counts = useMemo(() => {
         let prets = 0;
         let dons = 0;
-        let eligibles = 0;
         for (const item of catalog) {
             const k = (item.resolvedFormula?.benefitKind || item.nature || '').toUpperCase();
             if (k === 'DON') dons++;
             else prets++;
-            if (item.eligibility?.eligible) eligibles++;
         }
-        return { all: catalog.length, prets, dons, eligibles };
+        return { all: catalog.length, prets, dons };
     }, [catalog]);
+
+    const hasActiveFilters =
+        search.trim() !== '' ||
+        natureFilter !== 'ALL' ||
+        statusFilter !== 'ALL' ||
+        typeFilter !== 'ALL' ||
+        rateFilter !== 'ALL' ||
+        activityFilter !== 'ALL' ||
+        sortMode !== 'DEFAULT';
+
+    const resetFilters = () => {
+        setSearch('');
+        setNatureFilter('ALL');
+        setStatusFilter('ALL');
+        setTypeFilter('ALL');
+        setRateFilter('ALL');
+        setActivityFilter('ALL');
+        setSortMode('DEFAULT');
+    };
+
+    const filteredCatalog = useMemo(() => {
+        const q = search.trim().toLowerCase();
+
+        const list = catalog.filter((item) => {
+            const resolvedKind = (item.resolvedFormula?.benefitKind || item.nature || '').toUpperCase();
+            if (natureFilter === 'PRET' && resolvedKind === 'DON') return false;
+            if (natureFilter === 'DON' && resolvedKind !== 'DON') return false;
+
+            const isInactive = item.active === false;
+            const isClosed = (item.versionStatus || '').toUpperCase() === 'CLOTUREE';
+            if (statusFilter === 'OPEN' && (isInactive || isClosed)) return false;
+            if (statusFilter === 'CLOSED' && (!isClosed || isInactive)) return false;
+            if (statusFilter === 'UNAVAILABLE' && !isInactive) return false;
+
+            if (typeFilter !== 'ALL' && (item.typeLabel || '').trim() !== typeFilter) return false;
+
+            const rate = Number(item.annualRate || 0);
+            if (rateFilter === 'ZERO' && (resolvedKind === 'DON' || rate > 0)) return false;
+            if (rateFilter === 'POSITIVE' && (resolvedKind === 'DON' || rate <= 0)) return false;
+
+            if (activityFilter !== 'ALL') {
+                const reqCount = demandes.filter(
+                    (d) =>
+                        d.versionId === item.versionId ||
+                        (item.code &&
+                            d.prestationCode &&
+                            d.prestationCode.toUpperCase() === item.code.toUpperCase())
+                ).length;
+                const hasDraft =
+                    !item.activeRequestId &&
+                    readWizardDraftStep(profile?.matricule, item.versionId, item.frontStepsCount) !== null;
+
+                if (activityFilter === 'WITH_REQUEST' && reqCount === 0) return false;
+                if (activityFilter === 'WITH_DRAFT' && !hasDraft) return false;
+                if (activityFilter === 'NO_REQUEST' && (reqCount > 0 || hasDraft)) return false;
+            }
+
+            if (!q) return true;
+            return (
+                item.label.toLowerCase().includes(q) ||
+                (item.campaignTitle || '').toLowerCase().includes(q) ||
+                (item.code || '').toLowerCase().includes(q) ||
+                (item.typeLabel || '').toLowerCase().includes(q)
+            );
+        });
+
+        if (sortMode === 'DEFAULT') return list;
+
+        return [...list].sort((a, b) => {
+            if (sortMode === 'RECENT') {
+                const da = a.startDate || '';
+                const db = b.startDate || '';
+                if (db !== da) return db.localeCompare(da);
+                return b.versionId - a.versionId;
+            }
+            if (sortMode === 'NAME_ASC') {
+                return a.label.localeCompare(b.label, 'fr');
+            }
+            const maxA = Number(a.resolvedFormula?.maxAmount ?? a.resolvedFormula?.minAmount ?? 0);
+            const maxB = Number(b.resolvedFormula?.maxAmount ?? b.resolvedFormula?.minAmount ?? 0);
+            return sortMode === 'AMOUNT_DESC' ? maxB - maxA : maxA - maxB;
+        });
+    }, [
+        catalog,
+        demandes,
+        profile?.matricule,
+        search,
+        natureFilter,
+        statusFilter,
+        typeFilter,
+        rateFilter,
+        activityFilter,
+        sortMode,
+    ]);
 
     if (loading) {
         return (
@@ -56,17 +151,25 @@ export const PretCatalogPage: React.FC = () => {
         );
     }
 
+    const selectStyle: React.CSSProperties = {
+        border: '1px solid #CFDBE1',
+        borderRadius: 8,
+        padding: '9px 12px',
+        fontSize: 13.5,
+        background: '#FFFFFF',
+        color: 'var(--ink)',
+        minWidth: 165,
+        cursor: 'pointer',
+    };
+
     return (
         <div>
             <div className="pfo-heading">
                 <div>
                     <h1>Prestations Prêts &amp; Dons</h1>
                     <p>
-                        {profile
-                            ? `Votre éligibilité et votre formule applicable sont calculées automatiquement selon votre profil (${
-                                  profile.population === 'RETIRED' ? 'Retraité' : 'Actif'
-                              } · ${profile.gradeLabel || 'Adhérent'} · PPR ${profile.matricule}).`
-                            : 'Découvrez l’ensemble des prêts et dons actuellement ouverts par la Fondation.'}
+                        Sélectionnez une prestation pour consulter ses conditions, vos demandes
+                        associées ou déposer un nouveau dossier.
                     </p>
                 </div>
                 <div className="pfo-actions">
@@ -88,21 +191,20 @@ export const PretCatalogPage: React.FC = () => {
                 </div>
             )}
 
-            {/* Search & Filters */}
+            {/* Search & Select Filters */}
             {catalog.length > 0 && (
                 <div
                     className="pfo-panel"
                     style={{
-                        padding: '14px 18px',
+                        padding: '16px 18px',
                         marginBottom: 22,
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 14,
+                        gap: 12,
                         flexWrap: 'wrap',
                     }}
                 >
-                    <div className="pfo-search">
+                    <div className="pfo-search" style={{ minWidth: 230, flex: '1 1 240px' }}>
                         <PretIcon name="search" size={16} />
                         <input
                             type="search"
@@ -119,25 +221,91 @@ export const PretCatalogPage: React.FC = () => {
                         />
                     </div>
 
-                    <div className="pfo-filter-pills" role="group" aria-label="Filtrer les prestations">
-                        {(
-                            [
-                                ['ALL', `Toutes (${counts.all})`],
-                                ['PRET', `Prêts (${counts.prets})`],
-                                ['DON', `Dons (${counts.dons})`],
-                                ['ELIGIBLE', `Éligibles (${counts.eligibles})`],
-                            ] as [FilterMode, string][]
-                        ).map(([key, label]) => (
-                            <button
-                                key={key}
-                                type="button"
-                                className={`pfo-filter-pill${filter === key ? ' active' : ''}`}
-                                onClick={() => setFilter(key)}
-                            >
-                                {label}
-                            </button>
-                        ))}
-                    </div>
+                    <select
+                        aria-label="Filtrer par nature"
+                        value={natureFilter}
+                        onChange={(e) => setNatureFilter(e.target.value as NatureFilter)}
+                        style={selectStyle}
+                    >
+                        <option value="ALL">Toutes les natures ({counts.all})</option>
+                        <option value="PRET">Prêts ({counts.prets})</option>
+                        <option value="DON">Dons ({counts.dons})</option>
+                    </select>
+
+                    <select
+                        aria-label="Filtrer par statut de campagne"
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                        style={selectStyle}
+                    >
+                        <option value="ALL">Tous les statuts</option>
+                        <option value="OPEN">Ouvertes</option>
+                        <option value="CLOSED">Clôturées</option>
+                        <option value="UNAVAILABLE">Indisponibles</option>
+                    </select>
+
+                    {availableTypes.length > 1 && (
+                        <select
+                            aria-label="Filtrer par type"
+                            value={typeFilter}
+                            onChange={(e) => setTypeFilter(e.target.value)}
+                            style={selectStyle}
+                        >
+                            <option value="ALL">Tous les types</option>
+                            {availableTypes.map((t) => (
+                                <option key={t} value={t}>
+                                    {t}
+                                </option>
+                            ))}
+                        </select>
+                    )}
+
+                    <select
+                        aria-label="Filtrer par taux d'intérêt"
+                        value={rateFilter}
+                        onChange={(e) => setRateFilter(e.target.value as RateFilter)}
+                        style={selectStyle}
+                    >
+                        <option value="ALL">Tous les taux</option>
+                        <option value="ZERO">Sans intérêt (0 %)</option>
+                        <option value="POSITIVE">Avec intérêt (&gt; 0 %)</option>
+                    </select>
+
+                    <select
+                        aria-label="Filtrer par mes dossiers"
+                        value={activityFilter}
+                        onChange={(e) => setActivityFilter(e.target.value as ActivityFilter)}
+                        style={selectStyle}
+                    >
+                        <option value="ALL">Mes dossiers : Tous</option>
+                        <option value="WITH_REQUEST">Avec demande déposée</option>
+                        <option value="WITH_DRAFT">Avec brouillon en cours</option>
+                        <option value="NO_REQUEST">Sans demande déposée</option>
+                    </select>
+
+                    <select
+                        aria-label="Trier les prestations"
+                        value={sortMode}
+                        onChange={(e) => setSortMode(e.target.value as SortMode)}
+                        style={selectStyle}
+                    >
+                        <option value="DEFAULT">Tri : Par défaut</option>
+                        <option value="RECENT">Plus récentes</option>
+                        <option value="AMOUNT_DESC">Montant max (décroissant)</option>
+                        <option value="AMOUNT_ASC">Montant max (croissant)</option>
+                        <option value="NAME_ASC">Nom (A → Z)</option>
+                    </select>
+
+                    {hasActiveFilters && (
+                        <button
+                            type="button"
+                            className="pfo-btn secondary small"
+                            onClick={resetFilters}
+                        >
+                            <PretIcon name="close" size={14} />
+                            <span>Réinitialiser</span>
+                        </button>
+                    )}
                 </div>
             )}
 
@@ -147,24 +315,21 @@ export const PretCatalogPage: React.FC = () => {
                         <PretIcon name="layers" size={34} />
                         <h3>
                             {catalog.length === 0
-                                ? 'Aucune prestation Prêt/Don publiée pour le moment'
-                                : 'Aucune prestation ne correspond à votre filtre'}
+                                ? 'Aucune prestation Prêt/Don disponible pour votre échelle'
+                                : 'Aucune prestation ne correspond à vos filtres'}
                         </h3>
                         <p>
                             {catalog.length === 0
-                                ? 'Les prestations publiées par la Fondation apparaîtront automatiquement ici.'
+                                ? 'Les prestations publiées par la Fondation correspondant à votre profil apparaîtront automatiquement ici.'
                                 : 'Essayez de modifier votre recherche ou réinitialisez les filtres.'}
                         </p>
                         {catalog.length > 0 && (
                             <button
                                 type="button"
                                 className="pfo-btn secondary small"
-                                onClick={() => {
-                                    setSearch('');
-                                    setFilter('ALL');
-                                }}
+                                onClick={resetFilters}
                             >
-                                Afficher toutes les prestations
+                                Réinitialiser les filtres
                             </button>
                         )}
                     </div>
@@ -175,16 +340,48 @@ export const PretCatalogPage: React.FC = () => {
                         const formula = item.resolvedFormula;
                         const kind = (formula?.benefitKind || item.nature || 'PRET').toUpperCase();
                         const isDon = kind === 'DON';
-                        const eligible = Boolean(item.eligibility?.eligible);
+                        const tileColor = isDon ? 'success' : item.color || 'pink';
+
+                        const prestationDemandesCount = demandes.filter(
+                            (d) =>
+                                d.versionId === item.versionId ||
+                                (item.code &&
+                                    d.prestationCode &&
+                                    d.prestationCode.toUpperCase() === item.code.toUpperCase())
+                        ).length;
                         const savedStep = readWizardDraftStep(
                             profile?.matricule,
                             item.versionId,
                             item.frontStepsCount
                         );
-                        const tileColor = isDon ? 'success' : item.color || 'pink';
+
+                        const isInactive = item.active === false;
+                        const isClosed = (item.versionStatus || '').toUpperCase() === 'CLOTUREE';
+
+                        const openPrestation = () => {
+                            if (isInactive) {
+                                setUnavailableModalLabel(item.label);
+                                return;
+                            }
+                            navigate(`/pret/prestations/${item.versionId}`);
+                        };
 
                         return (
-                            <article key={item.versionId} className={`pfo-loan-tile ${tileColor}`}>
+                            <article
+                                key={item.versionId}
+                                role="button"
+                                tabIndex={0}
+                                className={`pfo-loan-tile clickable ${tileColor}${
+                                    isInactive ? ' inactive' : ''
+                                }`}
+                                onClick={openPrestation}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        openPrestation();
+                                    }
+                                }}
+                            >
                                 <div className="pfo-loan-tile-head">
                                     <span className="pfo-loan-rate-badge">
                                         {item.nature === 'PRET_DON'
@@ -198,123 +395,100 @@ export const PretCatalogPage: React.FC = () => {
                                             : `Prêt · ${item.annualRate} %`}
                                     </span>
 
-                                    <span className={`pfo-tag ${eligible ? '' : 'danger'}`}>
-                                        {eligible ? 'Éligible' : 'Non éligible'}
-                                    </span>
+                                    {isInactive ? (
+                                        <span className="pfo-tag neutral">Indisponible</span>
+                                    ) : isClosed ? (
+                                        <span className="pfo-tag warning">Clôturée</span>
+                                    ) : item.badge ? (
+                                        <span className="pfo-tag neutral">{item.badge}</span>
+                                    ) : null}
                                 </div>
 
                                 <h3>{item.label}</h3>
-                                <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 8 }}>
+                                <div
+                                    style={{
+                                        fontSize: 13,
+                                        color: 'var(--muted)',
+                                        marginBottom: 14,
+                                    }}
+                                >
                                     {item.campaignTitle}
-                                    {item.badge ? ` · ${item.badge}` : ''}
                                 </div>
-
-                                {(item.description || item.tagline) && (
-                                    <p className="pfo-loan-desc">{item.description || item.tagline}</p>
-                                )}
 
                                 {formula && (
                                     <div className="pfo-loan-formula-box">
-                                        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 3 }}>
+                                        <div
+                                            style={{
+                                                fontSize: 11.5,
+                                                color: 'var(--muted)',
+                                                marginBottom: 3,
+                                            }}
+                                        >
                                             Formule applicable à votre profil
                                         </div>
                                         <div className="pfo-formula-amount">
                                             {formatFormulaAmount(formula)}
                                         </div>
                                         <div className="pfo-formula-meta">
-                                            {formatFormulaSummaryMeta(item)} · {item.frontStepsCount} étapes
+                                            {formatFormulaSummaryMeta(item)} ·{' '}
+                                            {item.frontStepsCount} étapes
                                         </div>
                                     </div>
                                 )}
 
-                                {item.advantages && item.advantages.length > 0 && (
-                                    <ul
-                                        style={{
-                                            margin: '0 0 14px',
-                                            paddingLeft: 18,
-                                            fontSize: 12.5,
-                                            color: '#3B5665',
-                                            lineHeight: 1.6,
-                                        }}
-                                    >
-                                        {item.advantages.slice(0, 3).map((adv, idx) => (
-                                            <li key={idx}>{adv.titleFr}</li>
-                                        ))}
-                                    </ul>
-                                )}
-
-                                {!eligible &&
-                                    item.eligibility?.blockingMessages &&
-                                    item.eligibility.blockingMessages.length > 0 && (
-                                        <div
-                                            className="pfo-note danger"
-                                            style={{
-                                                padding: '10px 12px',
-                                                fontSize: 12,
-                                                marginBottom: 14,
-                                            }}
-                                        >
-                                            <PretIcon name="alert" size={15} />
-                                            <div>
-                                                <strong>Conditions bloquantes :</strong>
-                                                <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
-                                                    {item.eligibility.blockingMessages.map((msg, idx) => (
-                                                        <li key={idx}>{msg}</li>
-                                                    ))}
-                                                </ul>
-                                            </div>
-                                        </div>
-                                    )}
-
                                 <div className="pfo-loan-tile-actions">
-                                    {item.activeRequestId ? (
-                                        <button
-                                            type="button"
-                                            className="pfo-btn navy small"
-                                            onClick={() =>
-                                                navigate(`/pret/mes-demandes/${item.activeRequestId}`)
-                                            }
-                                        >
-                                            <PretIcon name="file" size={14} />
-                                            <span>Suivre ma demande</span>
-                                        </button>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            className="pfo-btn small"
-                                            disabled={!eligible}
-                                            onClick={() =>
-                                                navigate(`/pret/demande/${item.versionId}`)
-                                            }
-                                        >
-                                            <PretIcon name="plus" size={14} />
-                                            <span>
-                                                {savedStep
-                                                    ? `Reprendre (Étape ${savedStep}/${item.frontStepsCount})`
-                                                    : 'Demander'}
-                                            </span>
-                                        </button>
-                                    )}
+                                    {savedStep && !item.activeRequestId ? (
+                                        <span className="pfo-tag pink">
+                                            Brouillon (Étape {savedStep}/{item.frontStepsCount})
+                                        </span>
+                                    ) : prestationDemandesCount > 0 ? (
+                                        <span className="pfo-tag navy">
+                                            {prestationDemandesCount} demande
+                                            {prestationDemandesCount > 1 ? 's' : ''}
+                                        </span>
+                                    ) : null}
 
-                                    <Link
-                                        to={`/pret/simulation?versionId=${item.versionId}`}
-                                        className="pfo-btn secondary small"
-                                    >
-                                        Simuler
-                                    </Link>
-
-                                    <Link
-                                        to={`/pret/prestations/${item.versionId}`}
+                                    <span
                                         className="pfo-textlink"
                                         style={{ marginLeft: 'auto' }}
                                     >
-                                        <span>Détails</span>
-                                        <PretIcon name="chevron" size={14} />
-                                    </Link>
+                                        <span>{isInactive ? 'Indisponible' : 'Consulter'}</span>
+                                        <PretIcon name={isInactive ? 'clock' : 'arrow'} size={15} />
+                                    </span>
                                 </div>
                             </article>
                         );
                     })}
+                </div>
+            )}
+
+            {unavailableModalLabel && (
+                <div
+                    className="pfo-modal-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="pfo-unavailable-title"
+                    onClick={() => setUnavailableModalLabel(null)}
+                >
+                    <div className="pfo-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="pfo-modal-icon">
+                            <PretIcon name="clock" size={24} />
+                        </div>
+                        <h3 id="pfo-unavailable-title">Prestation temporairement indisponible</h3>
+                        <p>
+                            Vous ne pouvez pas accéder à <strong>« {unavailableModalLabel} »</strong>{' '}
+                            pour le moment. Merci de revenir dans quelques minutes.
+                        </p>
+                        <div className="pfo-modal-actions">
+                            <button
+                                type="button"
+                                className="pfo-btn navy small"
+                                onClick={() => setUnavailableModalLabel(null)}
+                            >
+                                Compris
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
         </div>

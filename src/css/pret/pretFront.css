@@ -855,6 +855,72 @@
     transform: translateY(-2px);
 }
 
+.pfo-loan-tile.clickable {
+    cursor: pointer;
+}
+
+.pfo-loan-tile.clickable:focus-visible {
+    outline: 2px solid var(--fos-cyan);
+    outline-offset: 2px;
+}
+
+.pfo-loan-tile.inactive {
+    background: #FAFBFD;
+    border-style: dashed;
+}
+
+/* Modal Notice Dialog */
+.pfo-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(6, 46, 69, 0.45);
+    backdrop-filter: blur(2px);
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    animation: pfo-fade-in 0.16s ease-out;
+}
+
+.pfo-modal {
+    width: 100%;
+    max-width: 460px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 26px 28px;
+    box-shadow: 0 22px 60px rgba(6, 46, 69, 0.22);
+}
+
+.pfo-modal-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: #FFF4E2;
+    color: var(--warning);
+    display: grid;
+    place-items: center;
+    margin-bottom: 14px;
+}
+
+.pfo-modal h3 {
+    font-size: 18px;
+    color: var(--fos-navy);
+    margin-bottom: 8px;
+}
+
+.pfo-modal p {
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 20px;
+}
+
+.pfo-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
 .pfo-loan-tile-head {
     display: flex;
     align-items: center;

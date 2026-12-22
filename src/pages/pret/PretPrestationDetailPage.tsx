@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { extractFrontPretError, pretFrontApi } from '../../api/pret/pretFrontApi';
 import type { CatalogDetail } from '../../model/pret/pretFrontTypes';
+import { usePretFront } from './PretFrontShell';
 import { PretIcon } from './PretIcon';
 import {
+    clearWizardDraft,
     formatDateFr,
     formatDh,
     formatFormulaAmount,
@@ -12,15 +14,18 @@ import {
     readWizardDraftStep,
     repaymentModeLabel,
     ROLE_LABELS_FR,
+    tagKindClass,
 } from './pretFrontUtils';
 
 export const PretPrestationDetailPage: React.FC = () => {
     const { versionId } = useParams<{ versionId: string }>();
     const navigate = useNavigate();
+    const { demandes } = usePretFront();
 
     const [detail, setDetail] = useState<CatalogDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [draftBump, setDraftBump] = useState(0);
 
     useEffect(() => {
         if (!versionId) return;
@@ -43,6 +48,28 @@ export const PretPrestationDetailPage: React.FC = () => {
         };
     }, [versionId]);
 
+    const prestationDemandes = useMemo(() => {
+        if (!detail) return [];
+        const codeUpper = (detail.prestation.code || '').toUpperCase();
+        return demandes.filter(
+            (d) =>
+                d.versionId === detail.prestation.versionId ||
+                (codeUpper &&
+                    d.prestationCode &&
+                    d.prestationCode.toUpperCase() === codeUpper)
+        );
+    }, [demandes, detail]);
+
+    const savedDraftStep = useMemo(() => {
+        if (!detail || detail.prestation.activeRequestId) return null;
+        return readWizardDraftStep(
+            detail.memberProfile.matricule,
+            detail.prestation.versionId,
+            detail.frontSteps.length
+        );
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [detail, draftBump]);
+
     if (loading) {
         return (
             <div className="pfo-loading" role="status">
@@ -53,12 +80,19 @@ export const PretPrestationDetailPage: React.FC = () => {
     }
 
     if (error || !detail) {
+        const isUnavailable = (error || '').toLowerCase().includes('indisponible');
         return (
             <div className="pfo-panel">
                 <div className="pfo-empty">
-                    <PretIcon name="alert" size={34} />
-                    <h3>Prestation introuvable</h3>
-                    <p>{error || 'Cette prestation n’est plus publiée ou n’existe pas.'}</p>
+                    <PretIcon name={isUnavailable ? 'clock' : 'alert'} size={34} />
+                    <h3>
+                        {isUnavailable
+                            ? 'Prestation temporairement indisponible'
+                            : 'Prestation introuvable'}
+                    </h3>
+                    <p>
+                        {error || 'Cette prestation n’est plus publiée ou n’existe pas.'}
+                    </p>
                     <Link to="/pret/prestations" className="pfo-btn secondary">
                         Retour aux prestations
                     </Link>
@@ -68,6 +102,7 @@ export const PretPrestationDetailPage: React.FC = () => {
     }
 
     const { prestation, memberProfile, resolvedFormula, eligibility } = detail;
+    const isClosed = (prestation.versionStatus || '').toUpperCase() === 'CLOTUREE';
     const formulas =
         detail.matchingFormulas && detail.matchingFormulas.length > 0
             ? detail.matchingFormulas
@@ -76,11 +111,7 @@ export const PretPrestationDetailPage: React.FC = () => {
             : [];
     const isDon = (resolvedFormula?.benefitKind || prestation.nature) === 'DON';
     const eligible = Boolean(eligibility?.eligible);
-    const savedStep = readWizardDraftStep(
-        memberProfile.matricule,
-        prestation.versionId,
-        detail.frontSteps.length
-    );
+    const canApply = eligible && !isClosed;
 
     const infoParams = (detail.customParameters || []).filter(
         (p) => p.visibleFront && p.category === 'INFO'
@@ -89,17 +120,38 @@ export const PretPrestationDetailPage: React.FC = () => {
         (p) => p.visibleFront && p.category === 'SAISIE'
     );
     const wfSteps = (detail.workflowSteps || []).filter(
-        (w) => !['REJETE', 'REJETE_METIER', 'DESISTE', 'RETOUR_DAF', 'RESCAN', 'REJETE_RESCAN', 'REJETE_POUR_SCAN'].includes((w.code || '').toUpperCase())
+        (w) =>
+            ![
+                'REJETE',
+                'REJETE_METIER',
+                'DESISTE',
+                'RETOUR_DAF',
+                'RESCAN',
+                'REJETE_RESCAN',
+                'REJETE_POUR_SCAN',
+            ].includes((w.code || '').toUpperCase())
     );
+
+    const totalDemandesRows = prestationDemandes.length + (savedDraftStep ? 1 : 0);
+
+    const handleClearDraft = () => {
+        clearWizardDraft(memberProfile.matricule, prestation.versionId);
+        setDraftBump((b) => b + 1);
+    };
 
     return (
         <div>
             {/* Deep Navy Hero Banner */}
             <div className="pfo-detail-banner">
                 <div style={{ flex: 1, minWidth: 260 }}>
-                    <span className="pfo-tag pink">{prestation.campaignTitle}</span>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span className="pfo-tag pink">{prestation.campaignTitle}</span>
+                        {isClosed && <span className="pfo-tag warning">Campagne clôturée</span>}
+                    </div>
                     <h1>{prestation.label}</h1>
-                    <p>{prestation.description || prestation.tagline}</p>
+                    {prestation.description || prestation.tagline ? (
+                        <p>{prestation.description || prestation.tagline}</p>
+                    ) : null}
 
                     <div className="pfo-detail-kpis">
                         <div className="pfo-detail-kpi">
@@ -144,13 +196,15 @@ export const PretPrestationDetailPage: React.FC = () => {
                         <button
                             type="button"
                             className="pfo-btn"
-                            disabled={!eligible}
+                            disabled={!canApply}
                             onClick={() => navigate(`/pret/demande/${prestation.versionId}`)}
                         >
                             <PretIcon name="plus" size={16} />
                             <span>
-                                {savedStep
-                                    ? `Reprendre (Étape ${savedStep}/${detail.frontSteps.length})`
+                                {isClosed
+                                    ? 'Prestation clôturée'
+                                    : savedDraftStep
+                                    ? `Reprendre (Étape ${savedDraftStep}/${detail.frontSteps.length})`
                                     : isDon
                                     ? 'Demander ce don'
                                     : 'Demander ce prêt'}
@@ -158,29 +212,241 @@ export const PretPrestationDetailPage: React.FC = () => {
                         </button>
                     )}
 
-                    <Link
-                        to={`/pret/simulation?versionId=${prestation.versionId}`}
-                        className="pfo-btn white-cta"
-                    >
-                        <PretIcon name="chart" size={16} />
-                        <span>Simuler &amp; calculer mes charges</span>
-                    </Link>
+                    {!isClosed && (
+                        <Link
+                            to={`/pret/simulation?versionId=${prestation.versionId}`}
+                            className="pfo-btn white-cta"
+                        >
+                            <PretIcon name="chart" size={16} />
+                            <span>Simuler &amp; calculer mes charges</span>
+                        </Link>
+                    )}
                 </div>
             </div>
 
-            {!eligible && eligibility.blockingMessages.length > 0 && (
-                <div className="pfo-note danger" style={{ marginBottom: 22 }} role="alert">
-                    <PretIcon name="alert" size={18} />
+            {/* Closed Campaign Banner */}
+            {isClosed && (
+                <div className="pfo-note warning" style={{ marginBottom: 22 }} role="status">
+                    <PretIcon name="info" size={20} />
                     <div>
-                        <strong>Vous n’êtes pas éligible actuellement à cette prestation</strong>
-                        <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-                            {eligibility.blockingMessages.map((msg, idx) => (
-                                <li key={idx}>{msg}</li>
-                            ))}
-                        </ul>
+                        <strong>Cette prestation est clôturée</strong>
+                        <p>
+                            La campagne de dépôt pour cette prestation est désormais fermée. Vous
+                            pouvez consulter ses informations ainsi que vos demandes passées ou en
+                            cours ci-dessous, mais il n’est plus possible de déposer une nouvelle
+                            demande.
+                        </p>
                     </div>
                 </div>
             )}
+
+            {/* Ineligibility Banner — shown only inside the prestation page */}
+            {!isClosed && !eligible && (
+                <div className="pfo-note danger" style={{ marginBottom: 22 }} role="alert">
+                    <PretIcon name="alert" size={20} />
+                    <div>
+                        <strong>Vous n’êtes pas éligible à cette prestation</strong>
+                        {eligibility.blockingMessages.length > 0 ? (
+                            <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                                {eligibility.blockingMessages.map((msg, idx) => (
+                                    <li key={idx}>{msg}</li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p>
+                                Une ou plusieurs conditions d’éligibilité requises pour cette
+                                prestation ne sont pas remplies actuellement.
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* Dedicated Section: All Adhérent Demandes on this Prestation (Drafts + In Progress + Past) */}
+            <div className="pfo-tablebox" style={{ marginBottom: 24 }}>
+                <div className="pfo-table-heading">
+                    <div>
+                        <h2>Mes demandes pour cette prestation ({totalDemandesRows})</h2>
+                        <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>
+                            Demandes non finalisées (brouillons), demandes en cours et historique
+                            des demandes passées.
+                        </div>
+                    </div>
+                    {!prestation.activeRequestId && canApply && (
+                        <button
+                            type="button"
+                            className="pfo-btn small"
+                            onClick={() => navigate(`/pret/demande/${prestation.versionId}`)}
+                        >
+                            <PretIcon name="plus" size={14} />
+                            <span>
+                                {savedDraftStep ? 'Reprendre mon brouillon' : 'Nouvelle demande'}
+                            </span>
+                        </button>
+                    )}
+                </div>
+
+                <div className="pfo-table-scroll">
+                    <table className="pfo-table">
+                        <thead>
+                            <tr>
+                                <th>Dossier</th>
+                                <th>Campagne</th>
+                                <th>Montant</th>
+                                <th>Remboursement</th>
+                                <th>Statut</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {totalDemandesRows === 0 ? (
+                                <tr>
+                                    <td colSpan={6}>
+                                        <div className="pfo-empty" style={{ padding: '28px 18px' }}>
+                                            <PretIcon name="file" size={30} />
+                                            <h3>Aucune demande enregistrée sur cette prestation</h3>
+                                            <p style={{ marginBottom: canApply ? 14 : 0 }}>
+                                                {canApply
+                                                    ? 'Vous n’avez pas encore déposé de dossier pour cette prestation.'
+                                                    : 'Vous n’avez aucun dossier enregistré pour cette prestation.'}
+                                            </p>
+                                            {canApply && (
+                                                <button
+                                                    type="button"
+                                                    className="pfo-btn small"
+                                                    onClick={() =>
+                                                        navigate(`/pret/demande/${prestation.versionId}`)
+                                                    }
+                                                >
+                                                    Déposer une demande
+                                                </button>
+                                            )}
+                                        </div>
+                                    </td>
+                                </tr>
+                            ) : (
+                                <>
+                                    {/* Draft Row (incomplete by adhérent) */}
+                                    {savedDraftStep && (
+                                        <tr>
+                                            <td>
+                                                <strong>Brouillon non finalisé</strong>
+                                                <span className="sub">
+                                                    Étape {savedDraftStep} sur{' '}
+                                                    {detail.frontSteps.length}
+                                                </span>
+                                            </td>
+                                            <td>{prestation.campaignTitle}</td>
+                                            <td className="pfo-amount">—</td>
+                                            <td>
+                                                <span className="sub">En cours de saisie</span>
+                                            </td>
+                                            <td>
+                                                <span className="pfo-tag pink">
+                                                    Non finalisée
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div className="pfo-actions">
+                                                    {!isClosed && (
+                                                        <button
+                                                            type="button"
+                                                            className="pfo-btn small"
+                                                            onClick={() =>
+                                                                navigate(
+                                                                    `/pret/demande/${prestation.versionId}`
+                                                                )
+                                                            }
+                                                        >
+                                                            Reprendre
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        className="pfo-btn secondary small"
+                                                        onClick={handleClearDraft}
+                                                    >
+                                                        Effacer
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    )}
+
+                                    {/* Submitted Demandes (en cours + passées) */}
+                                    {prestationDemandes.map((d) => {
+                                        const needsAction = [
+                                            'RESCAN_DOC',
+                                            'UPLOAD_PHASE2_DOC',
+                                        ].includes((d.expectedMemberAction || '').toUpperCase());
+                                        const isPast =
+                                            d.finalState ||
+                                            ['REJETE', 'REJETE_METIER', 'DESISTE', 'VIRE'].includes(
+                                                (d.statusCode || '').toUpperCase()
+                                            );
+                                        return (
+                                            <tr key={d.id}>
+                                                <td>
+                                                    <strong>{d.dossierNumber}</strong>
+                                                    <span className="sub">
+                                                        Déposée le {formatDateFr(d.submittedDate)}
+                                                    </span>
+                                                </td>
+                                                <td>{d.campaignTitle || prestation.campaignTitle}</td>
+                                                <td className="pfo-amount">
+                                                    <strong>{formatDh(d.requestedAmount)}</strong>
+                                                    {d.netDisbursed != null && (
+                                                        <span className="sub">
+                                                            Net : {formatDh(d.netDisbursed)}
+                                                        </span>
+                                                    )}
+                                                </td>
+                                                <td>
+                                                    {d.instalments && d.instalments > 0 ? (
+                                                        <>
+                                                            <strong>{d.instalments} éch.</strong>
+                                                            <span className="sub">
+                                                                {repaymentModeLabel(d.repaymentMode)}
+                                                            </span>
+                                                        </>
+                                                    ) : (
+                                                        <span className="sub">Don</span>
+                                                    )}
+                                                </td>
+                                                <td>
+                                                    <span
+                                                        className={`pfo-tag ${tagKindClass(
+                                                            d.badgeKind
+                                                        )}`}
+                                                    >
+                                                        {d.frontStatusLabel}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <Link
+                                                        to={`/pret/mes-demandes/${d.id}`}
+                                                        className={`pfo-btn small ${
+                                                            needsAction ? '' : 'secondary'
+                                                        }`}
+                                                    >
+                                                        <span>
+                                                            {needsAction
+                                                                ? 'Compléter'
+                                                                : isPast
+                                                                ? 'Consulter'
+                                                                : 'Suivre'}
+                                                        </span>
+                                                    </Link>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
 
             {/* Advantages */}
             {prestation.advantages && prestation.advantages.length > 0 && (
@@ -262,7 +528,7 @@ export const PretPrestationDetailPage: React.FC = () => {
                         <div className="pfo-panel-head">
                             <h2>Conditions d’éligibilité vérifiées sur votre profil</h2>
                             <span className={`pfo-tag ${eligible ? '' : 'danger'}`}>
-                                {eligible ? 'Profil éligible' : 'Condition bloquante'}
+                                {eligible ? 'Profil éligible' : 'Non éligible'}
                             </span>
                         </div>
 
@@ -454,25 +720,27 @@ export const PretPrestationDetailPage: React.FC = () => {
                             ))}
                         </div>
 
-                        <div className="pfo-form-actions">
-                            <Link
-                                to={`/pret/simulation?versionId=${prestation.versionId}`}
-                                className="pfo-btn secondary small"
-                            >
-                                Simuler
-                            </Link>
-                            {!prestation.activeRequestId && (
-                                <button
-                                    type="button"
-                                    className="pfo-btn small"
-                                    disabled={!eligible}
-                                    onClick={() => navigate(`/pret/demande/${prestation.versionId}`)}
+                        {!isClosed && (
+                            <div className="pfo-form-actions">
+                                <Link
+                                    to={`/pret/simulation?versionId=${prestation.versionId}`}
+                                    className="pfo-btn secondary small"
                                 >
-                                    <span>Commencer la demande</span>
-                                    <PretIcon name="arrow" size={14} />
-                                </button>
-                            )}
-                        </div>
+                                    Simuler
+                                </Link>
+                                {!prestation.activeRequestId && (
+                                    <button
+                                        type="button"
+                                        className="pfo-btn small"
+                                        disabled={!canApply}
+                                        onClick={() => navigate(`/pret/demande/${prestation.versionId}`)}
+                                    >
+                                        <span>Commencer la demande</span>
+                                        <PretIcon name="arrow" size={14} />
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     {wfSteps.length > 0 && (
