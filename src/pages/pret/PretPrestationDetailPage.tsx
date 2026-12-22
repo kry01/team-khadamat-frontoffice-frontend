@@ -772,9 +772,7 @@ export const PretPrestationDetailPage: React.FC = () => {
                                 entre votre espace et les services FOS :
                             </p>
                             <div className="pfo-wf-track">
-                                {wfSteps.map((wf) => {
-                                    const isAdh = (wf.responsibleRole || '').toUpperCase() === 'ADHERENT';
-                                    return (
+                                {wfSteps.map((wf) => (
                                         <div
                                             key={wf.id}
                                             className={`pfo-wf-node ${wf.initialState ? 'done' : ''}`}
@@ -782,14 +780,6 @@ export const PretPrestationDetailPage: React.FC = () => {
                                             <span className="pfo-wf-dot" />
                                             <div className="pfo-wf-head">
                                                 <strong>{wf.frontofficeLabel}</strong>
-                                                <span
-                                                    className={`pfo-actor-chip${
-                                                        isAdh ? ' adherent' : ''
-                                                    }`}
-                                                >
-                                                    {ROLE_LABELS_FR[wf.responsibleRole] ||
-                                                        wf.responsibleRole}
-                                                </span>
                                             </div>
                                             {wf.frontDescription && (
                                                 <p style={{ fontSize: 12, marginTop: 4 }}>
@@ -797,8 +787,7 @@ export const PretPrestationDetailPage: React.FC = () => {
                                                 </p>
                                             )}
                                         </div>
-                                    );
-                                })}
+                                    ))}
                             </div>
                         </div>
                     )}

@@ -9,7 +9,6 @@ import {
     formatDateTimeFr,
     formatDh,
     repaymentModeLabel,
-    ROLE_LABELS_FR,
     tagKindClass,
 } from './pretFrontUtils';
 
@@ -636,8 +635,6 @@ export const PretDemandeTrackingPage: React.FC = () => {
                                         isCurrent &&
                                         ((w.badgeKind || '').toLowerCase() === 'danger' ||
                                             isRejectedOrWithdrawn);
-                                    const isAdh =
-                                        (w.responsibleRole || '').toUpperCase() === 'ADHERENT';
                                     return (
                                         <div
                                             key={w.id}
@@ -652,14 +649,6 @@ export const PretDemandeTrackingPage: React.FC = () => {
                                             <span className="pfo-wf-dot" />
                                             <div className="pfo-wf-head">
                                                 <strong>{w.frontofficeLabel}</strong>
-                                                <span
-                                                    className={`pfo-actor-chip${
-                                                        isAdh ? ' adherent' : ''
-                                                    }`}
-                                                >
-                                                    {ROLE_LABELS_FR[w.responsibleRole] ||
-                                                        w.responsibleRole}
-                                                </span>
                                             </div>
                                             {w.frontDescription && (
                                                 <p style={{ fontSize: 12, marginTop: 4 }}>
@@ -685,16 +674,7 @@ export const PretDemandeTrackingPage: React.FC = () => {
                                     <div key={h.id} className="pfo-timeline-item">
                                         <strong>{h.frontStatusLabel}</strong>
                                         {h.comment && <p>{h.comment}</p>}
-                                        <small>
-                                            {formatDateTimeFr(h.actionAtUtc)}
-                                            {h.actorName || h.actorRole
-                                                ? ` · ${
-                                                      h.actorName ||
-                                                      ROLE_LABELS_FR[h.actorRole || ''] ||
-                                                      h.actorRole
-                                                  }`
-                                                : ''}
-                                        </small>
+                                        <small>{formatDateTimeFr(h.actionAtUtc)}</small>
                                     </div>
                                 ))}
                             </div>
