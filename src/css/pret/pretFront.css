@@ -535,7 +535,8 @@
 }
 
 /* ===== Buttons ===== */
-.pfo-btn {
+.pfo-app .pfo-btn,
+.pfo-app a.pfo-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -553,78 +554,91 @@
     transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease, border-color 0.16s ease;
 }
 
-.pfo-btn:hover:not(:disabled) {
+.pfo-app .pfo-btn:hover:not(:disabled),
+.pfo-app a.pfo-btn:hover {
     background: var(--fos-pink-hover);
     color: #ffffff;
     box-shadow: 0 5px 14px rgba(184, 24, 98, 0.18);
     transform: translateY(-1px);
 }
 
-.pfo-btn:active:not(:disabled) {
+.pfo-app .pfo-btn:active:not(:disabled),
+.pfo-app a.pfo-btn:active {
     transform: translateY(0);
     box-shadow: none;
 }
 
-.pfo-btn.secondary {
+.pfo-app .pfo-btn.secondary,
+.pfo-app a.pfo-btn.secondary {
     background: var(--surface);
     color: var(--fos-navy);
     border-color: var(--line);
 }
 
-.pfo-btn.secondary:hover:not(:disabled) {
+.pfo-app .pfo-btn.secondary:hover:not(:disabled),
+.pfo-app a.pfo-btn.secondary:hover {
     background: #EAF5F7;
     border-color: #91C9D0;
     color: var(--fos-navy);
     box-shadow: none;
 }
 
-.pfo-btn.navy {
+.pfo-app .pfo-btn.navy,
+.pfo-app a.pfo-btn.navy {
     background: var(--fos-navy);
     color: #ffffff;
 }
 
-.pfo-btn.navy:hover:not(:disabled) {
+.pfo-app .pfo-btn.navy:hover:not(:disabled),
+.pfo-app a.pfo-btn.navy:hover {
     background: var(--fos-navy-dark);
     color: #ffffff;
     box-shadow: 0 5px 14px rgba(2, 83, 115, 0.18);
 }
 
-.pfo-btn.white-cta {
+.pfo-app .pfo-btn.white-cta,
+.pfo-app a.pfo-btn.white-cta {
     background: #ffffff;
     color: var(--fos-navy);
     border-color: transparent;
 }
 
-.pfo-btn.white-cta:hover:not(:disabled) {
+.pfo-app .pfo-btn.white-cta:hover:not(:disabled),
+.pfo-app a.pfo-btn.white-cta:hover {
     background: #F0F8FA;
     color: var(--fos-navy);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
 }
 
-.pfo-btn.danger {
+.pfo-app .pfo-btn.danger,
+.pfo-app a.pfo-btn.danger {
     background: var(--danger);
     color: #ffffff;
 }
 
-.pfo-btn.danger:hover:not(:disabled) {
+.pfo-app .pfo-btn.danger:hover:not(:disabled),
+.pfo-app a.pfo-btn.danger:hover {
     background: #8b2334;
     color: #ffffff;
     box-shadow: 0 5px 14px rgba(166, 46, 65, 0.18);
 }
 
-.pfo-btn.danger-soft {
+.pfo-app .pfo-btn.danger-soft,
+.pfo-app a.pfo-btn.danger-soft {
     background: #FDEBF0;
     color: var(--danger);
     border-color: #F2C4D0;
 }
 
-.pfo-btn.danger-soft:hover:not(:disabled) {
+.pfo-app .pfo-btn.danger-soft:hover:not(:disabled),
+.pfo-app a.pfo-btn.danger-soft:hover {
     background: #FBDCE5;
     color: #8b2334;
     box-shadow: none;
 }
 
-.pfo-btn.small {
+.pfo-app .pfo-btn.small,
+.pfo-app a.pfo-btn.small {
     min-height: 34px;
     padding: 7px 13px;
     font-size: 12.5px;
@@ -1369,6 +1383,11 @@
     box-shadow: 0 0 0 4px rgba(217, 30, 117, 0.2);
 }
 
+.pfo-wf-node.current.danger .pfo-wf-dot {
+    background: var(--danger);
+    box-shadow: 0 0 0 4px rgba(166, 46, 65, 0.2);
+}
+
 .pfo-wf-head {
     display: flex;
     align-items: center;
@@ -1515,61 +1534,294 @@
     border-top: 1px solid var(--line);
 }
 
-.pfo-stepper {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding-bottom: 8px;
-    margin-bottom: 20px;
-}
-
-.pfo-step-btn {
+/* ===== Connected Stepper Progress (Wizard) ===== */
+.pfo-wizard-strip {
+    background: #F1F6F9;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 13px 18px;
+    margin-bottom: 22px;
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 10px 14px;
-    border-radius: 10px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--muted);
-    font-size: 12.5px;
-    font-weight: 600;
-    white-space: nowrap;
-    transition: all 0.15s ease;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
 }
 
-.pfo-step-btn .step-idx {
-    width: 24px;
-    height: 24px;
+.pfo-wizard-strip-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--fos-navy);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.pfo-wizard-strip-meta {
+    font-size: 12.5px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.pfo-wizard-saved-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--success);
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.pfo-stepper-shell {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px 20px 20px;
+    margin-bottom: 22px;
+}
+
+.pfo-stepper-viewport {
+    display: flex;
+    align-items: flex-start;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 6px 4px 4px;
+}
+
+.pfo-stepper-viewport::-webkit-scrollbar {
+    display: none;
+}
+
+.pfo-stepper-item {
+    position: relative;
+    flex: 1 0 148px;
+    min-width: 148px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 0 10px;
+}
+
+/* Connecting rail segments cleanly stop at the circle's outer edge (21px radius) */
+.pfo-stepper-item::before,
+.pfo-stepper-item::after {
+    content: '';
+    position: absolute;
+    top: 21px;
+    height: 2px;
+    width: calc(50% - 21px);
+    background: var(--line);
+    z-index: 0;
+    transition: background 0.2s ease;
+}
+
+.pfo-stepper-item::before {
+    left: 0;
+}
+
+.pfo-stepper-item::after {
+    right: 0;
+}
+
+.pfo-stepper-item:first-child::before,
+.pfo-stepper-item:last-child::after {
+    display: none;
+}
+
+.pfo-stepper-item.passed::before,
+.pfo-stepper-item.passed::after,
+.pfo-stepper-item.current::before {
+    background: var(--success);
+}
+
+.pfo-app .pfo-stepper-trigger {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    width: 100%;
+    color: inherit;
+}
+
+.pfo-app .pfo-stepper-trigger:disabled {
+    opacity: 1;
+    cursor: not-allowed;
+}
+
+.pfo-app .pfo-stepper-trigger:focus {
+    outline: none;
+}
+
+.pfo-app .pfo-stepper-trigger:focus-visible .pfo-stepper-circle {
+    outline: 2px solid var(--fos-cyan);
+    outline-offset: 3px;
+}
+
+.pfo-stepper-circle {
+    width: 42px;
+    height: 42px;
     border-radius: 50%;
-    background: #E9EFF2;
-    color: var(--ink);
     display: grid;
     place-items: center;
-    font-size: 11.5px;
+    font-size: 14px;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    color: #8BA0AC;
+    transition: all 0.2s ease;
     flex: none;
 }
 
-.pfo-step-btn.active {
-    border-color: var(--fos-pink);
-    background: #FFF7FA;
-    color: var(--fos-navy);
+.pfo-stepper-item.passed .pfo-stepper-circle {
+    background: var(--success);
+    border-color: var(--success);
+    color: #ffffff;
 }
 
-.pfo-step-btn.active .step-idx {
+.pfo-stepper-item.passed .pfo-stepper-trigger:hover .pfo-stepper-circle {
+    background: #125842;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(23, 109, 83, 0.24);
+}
+
+.pfo-stepper-item.passed.viewing .pfo-stepper-circle {
+    box-shadow: 0 0 0 5px rgba(23, 109, 83, 0.18);
+}
+
+.pfo-stepper-item.current .pfo-stepper-circle {
+    background: var(--surface);
+    border: 2.5px solid var(--fos-pink);
+    color: var(--fos-pink);
+    box-shadow: 0 0 0 5px rgba(217, 30, 117, 0.12);
+}
+
+.pfo-stepper-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #8BA0AC;
+    max-width: 150px;
+    min-height: 34px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.pfo-stepper-item.passed .pfo-stepper-title {
+    color: var(--ink);
+}
+
+.pfo-stepper-item.passed.viewing .pfo-stepper-title {
+    color: var(--success);
+    font-weight: 700;
+}
+
+.pfo-stepper-item.current .pfo-stepper-title {
+    color: var(--fos-navy);
+    font-weight: 700;
+}
+
+.pfo-stepper-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #93A6B1;
+    background: transparent;
+}
+
+.pfo-stepper-item.passed .pfo-stepper-status {
+    background: #EAF6F1;
+    color: var(--success);
+}
+
+.pfo-stepper-item.passed.viewing .pfo-stepper-status {
+    background: var(--success);
+    color: #ffffff;
+}
+
+.pfo-stepper-item.current .pfo-stepper-status {
     background: var(--fos-pink);
     color: #ffffff;
 }
 
-.pfo-step-btn.done {
-    border-color: #B7E2E7;
-    color: var(--fos-navy);
+.pfo-stepper-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 10px;
 }
 
-.pfo-step-btn.done .step-idx {
-    background: var(--fos-cyan);
-    color: #ffffff;
+.pfo-app .pfo-stepper-nav-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--fos-navy);
+    display: grid;
+    place-items: center;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.pfo-app .pfo-stepper-nav-btn:hover:not(:disabled) {
+    background: #EAF4F7;
+    border-color: var(--fos-navy);
+}
+
+.pfo-app .pfo-stepper-nav-btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+}
+
+.pfo-wizard-step-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 28px 30px;
+}
+
+.pfo-wizard-step-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+}
+
+.pfo-wizard-step-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: #FBEAF2;
+    color: var(--fos-pink);
+    font-size: 12px;
+    font-weight: 700;
 }
 
 .pfo-paliers {

@@ -87,7 +87,7 @@ export function readWizardDraftStep(
         const raw = localStorage.getItem(getWizardDraftKey(matricule, versionId));
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (typeof parsed.stepIdx === 'number' && parsed.stepIdx > 0) {
+        if (typeof parsed.stepIdx === 'number' && (parsed.stepIdx > 0 || parsed.savedExplicitly)) {
             return Math.min(parsed.stepIdx + 1, totalSteps || parsed.stepIdx + 1);
         }
     } catch {
@@ -108,7 +108,7 @@ export function listSavedDrafts(
             const raw = localStorage.getItem(getWizardDraftKey(matricule, item.versionId));
             if (!raw) continue;
             const parsed = JSON.parse(raw);
-            if (typeof parsed.stepIdx === 'number' && parsed.stepIdx > 0) {
+            if (typeof parsed.stepIdx === 'number' && (parsed.stepIdx > 0 || parsed.savedExplicitly)) {
                 results.push({
                     versionId: item.versionId,
                     stepIdx: parsed.stepIdx,

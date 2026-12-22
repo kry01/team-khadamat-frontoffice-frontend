@@ -138,20 +138,40 @@ export const PretDemandeTrackingPage: React.FC = () => {
     const needsPhase2 = actionUpper === 'UPLOAD_PHASE2_DOC';
     const isRejectedOrWithdrawn = ['REJETE', 'REJETE_METIER', 'DESISTE'].includes(statusUpper);
 
-    const allWfSteps = detail.workflowSteps || [];
-    const currentWfStep = allWfSteps.find(
+    const visitedStatusCodes = new Set<string>();
+    for (const h of detail.history || []) {
+        if (h.newStatus) visitedStatusCodes.add(h.newStatus.toUpperCase());
+        if (h.previousStatus) visitedStatusCodes.add(h.previousStatus.toUpperCase());
+    }
+
+    const baseWfSteps = [...(detail.workflowSteps || [])];
+    if (
+        statusUpper === 'DESISTE' &&
+        !baseWfSteps.some((w) => (w.code || '').toUpperCase() === 'DESISTE')
+    ) {
+        const maxOrder = baseWfSteps.reduce((acc, w) => Math.max(acc, w.stepOrder || 0), 0);
+        baseWfSteps.push({
+            id: -1,
+            code: 'DESISTE',
+            frontofficeLabel: 'Désisté',
+            frontDescription: 'Vous vous êtes désisté de cette demande.',
+            stepOrder: maxOrder + 1,
+            responsibleRole: 'ADHERENT',
+            expectedMemberAction: 'NONE',
+            condition: 'ALL',
+            badgeKind: 'danger',
+            initialState: false,
+            finalState: true,
+        });
+    }
+
+    const currentWfStep = baseWfSteps.find(
         (w) => (w.code || '').toUpperCase() === statusUpper
     );
     const currentWfOrder = currentWfStep?.stepOrder ?? 1;
 
-    const visibleWfSteps = allWfSteps.filter((w) => {
+    const visibleWfSteps = baseWfSteps.filter((w) => {
         const code = (w.code || '').toUpperCase();
-        if (['REJETE', 'REJETE_METIER', 'DESISTE'].includes(code)) {
-            return code === statusUpper;
-        }
-        if (['REJETE_POUR_SCAN', 'REJETE_RESCAN', 'RESCAN', 'RETOUR_DAF'].includes(code)) {
-            return code === statusUpper;
-        }
         if (
             (w.condition || '').toUpperCase() === 'RETIRED' &&
             profile?.population !== 'RETIRED'
@@ -163,6 +183,15 @@ export const PretDemandeTrackingPage: React.FC = () => {
             profile?.population === 'RETIRED'
         ) {
             return false;
+        }
+        if (isRejectedOrWithdrawn) {
+            return code === statusUpper || visitedStatusCodes.has(code) || w.initialState;
+        }
+        if (['REJETE', 'REJETE_METIER', 'DESISTE'].includes(code)) {
+            return code === statusUpper;
+        }
+        if (['REJETE_POUR_SCAN', 'REJETE_RESCAN', 'RESCAN', 'RETOUR_DAF'].includes(code)) {
+            return code === statusUpper || visitedStatusCodes.has(code);
         }
         return true;
     });
@@ -589,15 +618,23 @@ export const PretDemandeTrackingPage: React.FC = () => {
                                     const isCurrent = code === statusUpper;
                                     const isDone =
                                         !isCurrent &&
-                                        w.stepOrder < currentWfOrder &&
-                                        !isRejectedOrWithdrawn;
+                                        (visitedStatusCodes.has(code) ||
+                                            (!isRejectedOrWithdrawn && w.stepOrder < currentWfOrder));
+                                    const isDangerCurrent =
+                                        isCurrent &&
+                                        ((w.badgeKind || '').toLowerCase() === 'danger' ||
+                                            isRejectedOrWithdrawn);
                                     const isAdh =
                                         (w.responsibleRole || '').toUpperCase() === 'ADHERENT';
                                     return (
                                         <div
                                             key={w.id}
                                             className={`pfo-wf-node ${
-                                                isCurrent ? 'current' : isDone ? 'done' : ''
+                                                isCurrent
+                                                    ? `current${isDangerCurrent ? ' danger' : ''}`
+                                                    : isDone
+                                                    ? 'done'
+                                                    : ''
                                             }`}
                                         >
                                             <span className="pfo-wf-dot" />

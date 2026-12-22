@@ -26,8 +26,16 @@ export const PretDemandeWizardPage: React.FC = () => {
     const [loadError, setLoadError] = useState<string | null>(null);
 
     const [stepIdx, setStepIdx] = useState(0);
+    const [maxReachedStep, setMaxReachedStep] = useState(0);
+    const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+    const [saveToast, setSaveToast] = useState<string | null>(null);
     const [stepError, setStepError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+
+    const stepperViewportRef = useRef<HTMLDivElement | null>(null);
+    const activeStepElRef = useRef<HTMLDivElement | null>(null);
+    const [canScrollLeft, setCanScrollLeft] = useState(false);
+    const [canScrollRight, setCanScrollRight] = useState(false);
 
     // Dynamic form state
     const [requestedAmount, setRequestedAmount] = useState<number>(0);
@@ -119,6 +127,8 @@ export const PretDemandeWizardPage: React.FC = () => {
                 });
 
                 let restoredStep = 0;
+                let restoredMaxReached = 0;
+                let restoredSavedAt: number | null = null;
                 let restoredCustom = defaults;
                 let restoredDocs: Record<number, UploadedFileResponse> = {};
                 let restoredConsents: Record<string, boolean> = {};
@@ -154,6 +164,17 @@ export const PretDemandeWizardPage: React.FC = () => {
                         const maxStep = Math.max(0, (data.frontSteps || []).length - 1);
                         if (typeof parsed.stepIdx === 'number') {
                             restoredStep = Math.min(Math.max(0, parsed.stepIdx), maxStep);
+                        }
+                        if (typeof parsed.maxReachedStep === 'number') {
+                            restoredMaxReached = Math.min(
+                                Math.max(restoredStep, parsed.maxReachedStep),
+                                maxStep
+                            );
+                        } else {
+                            restoredMaxReached = restoredStep;
+                        }
+                        if (typeof parsed.updatedAt === 'number') {
+                            restoredSavedAt = parsed.updatedAt;
                         }
                         if (typeof parsed.requestedAmount === 'number' && parsed.requestedAmount > 0) {
                             initAmount = parsed.requestedAmount;
@@ -202,6 +223,8 @@ export const PretDemandeWizardPage: React.FC = () => {
 
                 setSelectedRangeId(chosenFormula?.rangeId ?? null);
                 setStepIdx(restoredStep);
+                setMaxReachedStep(restoredMaxReached);
+                setLastSavedAt(restoredSavedAt);
                 setRequestedAmount(initAmount);
                 setDeclaredBaseAmount(initBase);
                 setRepaymentMode(initRepMode);
@@ -229,60 +252,105 @@ export const PretDemandeWizardPage: React.FC = () => {
         };
     }, [versionId]);
 
+    // Persist helper (used both on auto-save and explicit "Enregistrer" / "Suivant")
+    const persistDraft = useCallback(
+        (overrideStepIdx?: number, overrideMaxReached?: number, explicit = false) => {
+            if (!detail) return false;
+            const now = Date.now();
+            const nextStep = overrideStepIdx ?? stepIdx;
+            const nextMax = Math.max(overrideMaxReached ?? maxReachedStep, nextStep);
+            try {
+                const key = getWizardDraftKey(
+                    detail.memberProfile.matricule,
+                    detail.prestation.versionId
+                );
+                const prevRaw = localStorage.getItem(key);
+                const prevExplicit = prevRaw ? Boolean(JSON.parse(prevRaw).savedExplicitly) : false;
+                localStorage.setItem(
+                    key,
+                    JSON.stringify({
+                        stepIdx: nextStep,
+                        maxReachedStep: nextMax,
+                        savedExplicitly: explicit || prevExplicit || nextStep > 0,
+                        selectedRangeId,
+                        requestedAmount,
+                        declaredBaseAmount,
+                        instalments,
+                        repaymentMode,
+                        purpose,
+                        customValues,
+                        uploadedDocs,
+                        consents,
+                        notary: {
+                            surname: notarySurname,
+                            givenName: notaryGivenName,
+                            email: notaryEmail,
+                            phone: notaryPhone,
+                            address: notaryAddress,
+                            rib: notaryRib,
+                        },
+                        updatedAt: now,
+                    })
+                );
+                setLastSavedAt(now);
+                return true;
+            } catch {
+                return false;
+            }
+        },
+        [
+            detail,
+            stepIdx,
+            maxReachedStep,
+            selectedRangeId,
+            requestedAmount,
+            declaredBaseAmount,
+            instalments,
+            repaymentMode,
+            purpose,
+            customValues,
+            uploadedDocs,
+            consents,
+            notarySurname,
+            notaryGivenName,
+            notaryEmail,
+            notaryPhone,
+            notaryAddress,
+            notaryRib,
+        ]
+    );
+
     // Auto-save wizard progress
     useEffect(() => {
         if (!detail || !draftHydratedRef.current) return;
-        try {
-            const key = getWizardDraftKey(
-                detail.memberProfile.matricule,
-                detail.prestation.versionId
-            );
-            localStorage.setItem(
-                key,
-                JSON.stringify({
-                    stepIdx,
-                    selectedRangeId,
-                    requestedAmount,
-                    declaredBaseAmount,
-                    instalments,
-                    repaymentMode,
-                    purpose,
-                    customValues,
-                    uploadedDocs,
-                    consents,
-                    notary: {
-                        surname: notarySurname,
-                        givenName: notaryGivenName,
-                        email: notaryEmail,
-                        phone: notaryPhone,
-                        address: notaryAddress,
-                        rib: notaryRib,
-                    },
-                    updatedAt: Date.now(),
-                })
-            );
-        } catch {
-            // ignore storage quota errors
+        persistDraft();
+    }, [detail, persistDraft]);
+
+    // Update horizontal stepper scroll arrows & keep active step centered
+    const updateScrollArrows = useCallback(() => {
+        const el = stepperViewportRef.current;
+        if (!el) return;
+        setCanScrollLeft(el.scrollLeft > 8);
+        setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+    }, []);
+
+    useEffect(() => {
+        updateScrollArrows();
+        window.addEventListener('resize', updateScrollArrows);
+        return () => window.removeEventListener('resize', updateScrollArrows);
+    }, [updateScrollArrows, detail?.frontSteps.length]);
+
+    useEffect(() => {
+        if (activeStepElRef.current) {
+            activeStepElRef.current.scrollIntoView({
+                behavior: 'smooth',
+                inline: 'center',
+                block: 'nearest',
+            });
         }
-    }, [
-        detail,
-        stepIdx,
-        selectedRangeId,
-        requestedAmount,
-        declaredBaseAmount,
-        instalments,
-        repaymentMode,
-        purpose,
-        customValues,
-        uploadedDocs,
-        consents,
-        notarySurname,
-        notaryGivenName,
-        notaryEmail,
-        notaryPhone,
-        notaryAddress,
-        notaryRib,
-    ]);
+        const timer = setTimeout(updateScrollArrows, 260);
+        return () => clearTimeout(timer);
+    }, [stepIdx, updateScrollArrows]);
 
     const steps: WizardStepItem[] = detail?.frontSteps || [];
     const currentStep: WizardStepItem | null = steps[stepIdx] || null;
@@ -321,21 +389,13 @@ export const PretDemandeWizardPage: React.FC = () => {
         );
     }, [formulaRepayments, repaymentMode]);
 
-    const paliers = useMemo(() => {
-        if (!formula || calcMode !== 'RANGE') return [];
-        const min = Number(formula.minAmount || 0);
-        const max = Number(formula.maxAmount || 0);
-        const step = Math.max(1000, Number(formula.stepAmount || 5000));
-        if (min >= max) return [min];
-        const totalSteps = Math.floor((max - min) / step);
-        const stride = totalSteps > 8 ? Math.ceil(totalSteps / 7) * step : step;
-        const list: number[] = [];
-        for (let v = min; v <= max && list.length < 9; v += stride) {
-            list.push(v);
+    const formatStepLabel = (step: WizardStepItem): string => {
+        const st = (step.stepType || '').toUpperCase();
+        if (st === 'AMOUNT_CHOICE') {
+            return 'Choix du montant';
         }
-        if (list[list.length - 1] !== max) list.push(max);
-        return list;
-    }, [formula, calcMode]);
+        return (step.label || '').replace(/\s*\([^)]*DH[^)]*\)/gi, '').trim() || step.label;
+    };
 
     const handleSelectFormula = (nextFormula: (typeof matchingFormulas)[number]) => {
         setSelectedRangeId(nextFormula.rangeId);
@@ -518,6 +578,14 @@ export const PretDemandeWizardPage: React.FC = () => {
         return null;
     };
 
+    const handleSaveProgress = () => {
+        const ok = persistDraft(undefined, undefined, true);
+        if (ok) {
+            setSaveToast('Votre progression a été enregistrée. Vous pouvez reprendre cette demande à tout moment.');
+            setTimeout(() => setSaveToast(null), 3500);
+        }
+    };
+
     const handleNext = () => {
         const err = validateCurrentStep();
         if (err) {
@@ -525,7 +593,11 @@ export const PretDemandeWizardPage: React.FC = () => {
             return;
         }
         setStepError(null);
-        setStepIdx((i) => Math.min(steps.length - 1, i + 1));
+        const nextIdx = Math.min(steps.length - 1, stepIdx + 1);
+        const nextMax = Math.max(maxReachedStep, nextIdx);
+        persistDraft(nextIdx, nextMax, true);
+        setMaxReachedStep(nextMax);
+        setStepIdx(nextIdx);
     };
 
     const handleSubmit = async () => {
@@ -758,23 +830,6 @@ export const PretDemandeWizardPage: React.FC = () => {
                         <span>Palier : {formatDh(stepAmt)}</span>
                         <span>Max : {formatDh(formula.maxAmount)}</span>
                     </div>
-
-                    {paliers.length > 1 && (
-                        <div className="pfo-paliers" role="group" aria-label="Paliers rapides">
-                            {paliers.map((val) => (
-                                <button
-                                    key={val}
-                                    type="button"
-                                    className={`pfo-palier-pill${
-                                        requestedAmount === val ? ' active' : ''
-                                    }`}
-                                    onClick={() => setRequestedAmount(val)}
-                                >
-                                    {formatDh(val)}
-                                </button>
-                            ))}
-                        </div>
-                    )}
                 </div>
             </>
         );
@@ -1577,64 +1632,147 @@ export const PretDemandeWizardPage: React.FC = () => {
         );
     }
 
+    const formattedSavedTime = lastSavedAt
+        ? new Date(lastSavedAt).toLocaleTimeString('fr-FR', {
+              hour: '2-digit',
+              minute: '2-digit',
+          })
+        : null;
+
+    const scrollStepperBy = (delta: number) => {
+        stepperViewportRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
+    };
+
     return (
         <div>
-            <div className="pfo-heading">
+            <div className="pfo-heading" style={{ marginBottom: 18 }}>
                 <div>
                     <h1>{detail.prestation.label}</h1>
                     <p>
-                        {detail.prestation.campaignTitle} · Étape {stepIdx + 1} sur {steps.length}
+                        Complétez les étapes ci-dessous. Votre progression est sauvegardée à chaque
+                        étape et vous pouvez revenir en arrière pour vérifier vos informations.
                     </p>
                 </div>
-                <Link to={`/pret/prestations/${detail.prestation.versionId}`} className="pfo-btn secondary small">
+                <Link
+                    to={`/pret/prestations/${detail.prestation.versionId}`}
+                    className="pfo-btn secondary small"
+                >
                     <PretIcon name="arrowLeft" size={14} />
                     <span>Fiche prestation</span>
                 </Link>
             </div>
 
-            {/* Parametric Stepper */}
-            <div className="pfo-stepper" role="tablist" aria-label="Étapes de la demande">
-                {steps.map((st, idx) => {
-                    const isActive = idx === stepIdx;
-                    const isDone = idx < stepIdx;
-                    return (
-                        <button
-                            key={st.id}
-                            type="button"
-                            className={`pfo-step-btn${isActive ? ' active' : isDone ? ' done' : ''}`}
-                            onClick={() => {
-                                if (idx <= stepIdx) {
-                                    setStepError(null);
-                                    setStepIdx(idx);
-                                }
-                            }}
-                        >
-                            <span className="step-idx">
-                                {isDone ? <PretIcon name="check" size={13} /> : idx + 1}
-                            </span>
-                            <span>{st.label}</span>
-                        </button>
-                    );
-                })}
+            {saveToast && (
+                <div className="pfo-note success" style={{ marginBottom: 18 }} role="status">
+                    <PretIcon name="check" size={18} />
+                    <div>{saveToast}</div>
+                </div>
+            )}
+
+            {/* Scroll Arrows Above the Stepper Card (when steps overflow) */}
+            {(canScrollLeft || canScrollRight) && (
+                <div className="pfo-stepper-controls" aria-label="Défiler les étapes">
+                    <button
+                        type="button"
+                        className="pfo-stepper-nav-btn"
+                        disabled={!canScrollLeft}
+                        aria-label="Voir les étapes précédentes"
+                        onClick={() => scrollStepperBy(-260)}
+                    >
+                        <PretIcon name="arrowLeft" size={15} />
+                    </button>
+                    <button
+                        type="button"
+                        className="pfo-stepper-nav-btn"
+                        disabled={!canScrollRight}
+                        aria-label="Voir les étapes suivantes"
+                        onClick={() => scrollStepperBy(260)}
+                    >
+                        <PretIcon name="arrow" size={15} />
+                    </button>
+                </div>
+            )}
+
+            {/* Connected Horizontal Progress Stepper */}
+            <div className="pfo-stepper-shell" aria-label="Progression de la demande">
+                <div
+                    ref={stepperViewportRef}
+                    className="pfo-stepper-viewport"
+                    onScroll={updateScrollArrows}
+                >
+                    {steps.map((st, idx) => {
+                        const isViewing = idx === stepIdx;
+                        const isPassed = idx < maxReachedStep;
+                        const isCurrentFrontier = idx === maxReachedStep;
+                        const isAccessible = idx <= maxReachedStep;
+                        const displayLabel = formatStepLabel(st);
+                        const stateClass = isPassed
+                            ? `passed${isViewing ? ' viewing' : ''}`
+                            : isCurrentFrontier
+                            ? 'current'
+                            : 'upcoming';
+
+                        return (
+                            <div
+                                key={st.id}
+                                ref={isViewing ? activeStepElRef : undefined}
+                                className={`pfo-stepper-item ${stateClass}`}
+                            >
+                                <button
+                                    type="button"
+                                    className="pfo-stepper-trigger"
+                                    disabled={!isAccessible}
+                                    aria-current={isViewing ? 'step' : undefined}
+                                    title={
+                                        isAccessible
+                                            ? displayLabel
+                                            : `Terminez l’étape en cours avant d’accéder à « ${displayLabel} »`
+                                    }
+                                    onClick={() => {
+                                        if (isAccessible) {
+                                            setStepError(null);
+                                            setStepIdx(idx);
+                                        }
+                                    }}
+                                >
+                                    <span className="pfo-stepper-circle">
+                                        {isPassed ? <PretIcon name="check" size={18} /> : idx + 1}
+                                    </span>
+                                    <span className="pfo-stepper-title">{displayLabel}</span>
+                                    <span className="pfo-stepper-status">
+                                        {isPassed
+                                            ? 'Validée'
+                                            : isCurrentFrontier
+                                            ? 'En cours'
+                                            : 'À venir'}
+                                    </span>
+                                </button>
+                            </div>
+                        );
+                    })}
+                </div>
             </div>
 
             {currentStep && (
-                <div className="pfo-panel">
-                    <div className="pfo-panel-head" style={{ marginBottom: 14 }}>
+                <div className="pfo-wizard-step-card">
+                    <div className="pfo-wizard-step-header">
                         <div>
-                            <h2>
-                                {stepIdx + 1}. {currentStep.label}
+                            <h2 style={{ fontSize: 20 }}>
+                                {stepIdx + 1}. {formatStepLabel(currentStep)}
                             </h2>
                             {currentStep.description && (
-                                <p style={{ fontSize: 13.5, marginTop: 4 }}>
+                                <p style={{ fontSize: 13.5, marginTop: 6 }}>
                                     {currentStep.description}
                                 </p>
                             )}
                         </div>
+                        <span className="pfo-wizard-step-badge">
+                            Étape {stepIdx + 1} / {steps.length}
+                        </span>
                     </div>
 
                     {stepError && (
-                        <div className="pfo-note danger" style={{ marginBottom: 16 }} role="alert">
+                        <div className="pfo-note danger" style={{ marginBottom: 18 }} role="alert">
                             <PretIcon name="alert" size={18} />
                             <div>{stepError}</div>
                         </div>
@@ -1643,22 +1781,34 @@ export const PretDemandeWizardPage: React.FC = () => {
                     {renderStepBody(currentStep)}
 
                     <div className="pfo-form-actions">
-                        <button
-                            type="button"
-                            className="pfo-btn secondary"
-                            disabled={stepIdx === 0 || submitting}
-                            onClick={() => {
-                                setStepError(null);
-                                setStepIdx((i) => Math.max(0, i - 1));
-                            }}
-                        >
-                            <PretIcon name="arrowLeft" size={15} />
-                            <span>Précédent</span>
-                        </button>
+                        <div className="pfo-actions">
+                            <button
+                                type="button"
+                                className="pfo-btn secondary"
+                                disabled={stepIdx === 0 || submitting}
+                                onClick={() => {
+                                    setStepError(null);
+                                    setStepIdx((i) => Math.max(0, i - 1));
+                                }}
+                            >
+                                <PretIcon name="arrowLeft" size={15} />
+                                <span>Précédent</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                className="pfo-btn secondary"
+                                disabled={submitting}
+                                onClick={handleSaveProgress}
+                            >
+                                <PretIcon name="file" size={15} />
+                                <span>Enregistrer le brouillon</span>
+                            </button>
+                        </div>
 
                         {stepIdx < steps.length - 1 ? (
                             <button type="button" className="pfo-btn navy" onClick={handleNext}>
-                                <span>Suivant</span>
+                                <span>Enregistrer et suivant</span>
                                 <PretIcon name="arrow" size={15} />
                             </button>
                         ) : (

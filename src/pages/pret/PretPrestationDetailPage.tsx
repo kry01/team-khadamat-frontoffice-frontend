@@ -266,7 +266,7 @@ export const PretPrestationDetailPage: React.FC = () => {
             <div className="pfo-tablebox" style={{ marginBottom: 24 }}>
                 <div className="pfo-table-heading">
                     <div>
-                        <h2>Mes demandes pour cette prestation ({totalDemandesRows})</h2>
+                        <h2>Mes demandes pour cette prestation</h2>
                         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>
                             Demandes non finalisées (brouillons), demandes en cours et historique
                             des demandes passées.
@@ -463,6 +463,7 @@ export const PretPrestationDetailPage: React.FC = () => {
                 </div>
             )}
 
+            {!isClosed && (
             <div className="pfo-ratio">
                 {/* Left Main Column */}
                 <div className="pfo-stack">
@@ -785,6 +786,7 @@ export const PretPrestationDetailPage: React.FC = () => {
                     )}
                 </div>
             </div>
+            )}
         </div>
     );
 };
