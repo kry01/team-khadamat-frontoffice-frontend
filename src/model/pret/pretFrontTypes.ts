@@ -181,6 +181,22 @@ export interface WizardStepItem {
     condition: string;
 }
 
+export interface WorkflowStepItem {
+    id: number;
+    code: string;
+    frontofficeLabel: string;
+    frontofficeLabelAr?: string | null;
+    frontDescription?: string | null;
+    frontDescriptionAr?: string | null;
+    stepOrder: number;
+    responsibleRole: string;
+    expectedMemberAction: string;
+    condition: string;
+    badgeKind: string;
+    initialState: boolean;
+    finalState: boolean;
+}
+
 export interface CatalogDetail {
     prestation: CatalogPrestation;
     memberProfile: MemberProfile;
@@ -195,6 +211,7 @@ export interface CatalogDetail {
     withdrawalStatuses: string[];
     notaryRibPhase?: 'NONE' | 'CREATION' | 'COMPLEMENT' | string;
     matchingFormulas?: ResolvedFormula[];
+    workflowSteps?: WorkflowStepItem[];
 }
 
 export interface AmortizationLine {
@@ -332,6 +349,15 @@ export interface DemandeContract {
     schedule: DemandeScheduleLine[];
 }
 
+export interface DemandeRejectionItem {
+    id: number;
+    reasonCode?: string | null;
+    reasonLabel: string;
+    reasonLabelAr?: string | null;
+    comment?: string | null;
+    recordedAtUtc: string;
+}
+
 export interface MemberDemandeDetail {
     summary: MemberDemandeSummary;
     ribSnapshot?: string | null;
@@ -346,4 +372,6 @@ export interface MemberDemandeDetail {
     documents: DemandeDocumentItem[];
     history: DemandeHistoryItem[];
     contract?: DemandeContract | null;
+    workflowSteps?: WorkflowStepItem[];
+    rejections?: DemandeRejectionItem[];
 }

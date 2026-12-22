@@ -142,9 +142,14 @@ import DetailDemandeSubventionPc from "./pages/DetailDemandeSubventionPc.tsx";
 import ChatbotWidget from "./components/ChatbotWidget.jsx";
 import SubventionPcPrestation from "./pages/SubventionPcPrestation.tsx";
 import SubventionPcFlow from "./pages/SubventionPcFlow.tsx";
+import { PretFrontLayout } from "./pages/pret/PretFrontShell";
+import { PretDashboardPage } from "./pages/pret/PretDashboardPage";
 import { PretCatalogPage } from "./pages/pret/PretCatalogPage";
+import { PretPrestationDetailPage } from "./pages/pret/PretPrestationDetailPage";
 import { PretDemandeWizardPage } from "./pages/pret/PretDemandeWizardPage";
 import { PretMesDemandesPage } from "./pages/pret/PretMesDemandesPage";
+import { PretDemandeTrackingPage } from "./pages/pret/PretDemandeTrackingPage";
+import { PretSimulationPage } from "./pages/pret/PretSimulationPage";
 
 const PROJET_1_LOGIN_URL = import.meta.env.VITE_PROJET_1_LOGIN_URL;
 
@@ -222,11 +227,16 @@ function AppRoutes() {
             <Route path="/mes-demandes" element={<MesDemandes />} />
             <Route path="/subvention-pc/details" element={<DetailDemandeSubventionPc />} />
 
-            {/* Module Prêts & Dons — Parcours dynamique Adhérent */}
-            <Route path="/pret" element={<PretCatalogPage />} />
-            <Route path="/pret/demande/:versionId" element={<PretDemandeWizardPage />} />
-            <Route path="/pret/mes-demandes" element={<PretMesDemandesPage />} />
-            <Route path="/pret/mes-demandes/:demandeId" element={<PretMesDemandesPage />} />
+            {/* Module Prêts & Dons — Espace Adhérent FOS-MEF */}
+            <Route path="/pret" element={<PretFrontLayout />}>
+                <Route index element={<PretDashboardPage />} />
+                <Route path="prestations" element={<PretCatalogPage />} />
+                <Route path="prestations/:versionId" element={<PretPrestationDetailPage />} />
+                <Route path="demande/:versionId" element={<PretDemandeWizardPage />} />
+                <Route path="mes-demandes" element={<PretMesDemandesPage />} />
+                <Route path="mes-demandes/:demandeId" element={<PretDemandeTrackingPage />} />
+                <Route path="simulation" element={<PretSimulationPage />} />
+            </Route>
         </Routes>
     );
 }
