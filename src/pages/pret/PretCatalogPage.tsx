@@ -1,131 +1,228 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { extractFrontPretError, pretFrontApi } from '../../api/pret/pretFrontApi';
-import type { CatalogPrestation, MemberProfile } from '../../model/pret/pretFrontTypes';
-import { formatDh, PretFrontShell } from './PretFrontShell';
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { usePretFront } from './PretFrontShell';
+import { PretIcon } from './PretIcon';
+import {
+    formatFormulaAmount,
+    formatFormulaSummaryMeta,
+    readWizardDraftStep,
+} from './pretFrontUtils';
+
+type FilterMode = 'ALL' | 'PRET' | 'DON' | 'ELIGIBLE';
 
 export const PretCatalogPage: React.FC = () => {
     const navigate = useNavigate();
-    const [profile, setProfile] = useState<MemberProfile | null>(null);
-    const [catalog, setCatalog] = useState<CatalogPrestation[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const { profile, catalog, loading, error, refreshAll } = usePretFront();
 
-    useEffect(() => {
-        let active = true;
-        const load = async () => {
-            setLoading(true);
-            setError(null);
-            try {
-                const [prof, items] = await Promise.all([
-                    pretFrontApi.getProfile(),
-                    pretFrontApi.getCatalog(),
-                ]);
-                if (!active) return;
-                setProfile(prof);
-                setCatalog(items);
-            } catch (err) {
-                if (active) setError(extractFrontPretError(err));
-            } finally {
-                if (active) setLoading(false);
-            }
-        };
-        load();
-        return () => {
-            active = false;
-        };
-    }, []);
+    const [search, setSearch] = useState('');
+    const [filter, setFilter] = useState<FilterMode>('ALL');
+
+    const filteredCatalog = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        return catalog.filter((item) => {
+            const resolvedKind = (item.resolvedFormula?.benefitKind || item.nature || '').toUpperCase();
+            if (filter === 'PRET' && resolvedKind === 'DON') return false;
+            if (filter === 'DON' && resolvedKind !== 'DON') return false;
+            if (filter === 'ELIGIBLE' && !item.eligibility?.eligible) return false;
+            if (!q) return true;
+            return (
+                item.label.toLowerCase().includes(q) ||
+                (item.campaignTitle || '').toLowerCase().includes(q) ||
+                (item.description || '').toLowerCase().includes(q) ||
+                (item.code || '').toLowerCase().includes(q)
+            );
+        });
+    }, [catalog, search, filter]);
+
+    const counts = useMemo(() => {
+        let prets = 0;
+        let dons = 0;
+        let eligibles = 0;
+        for (const item of catalog) {
+            const k = (item.resolvedFormula?.benefitKind || item.nature || '').toUpperCase();
+            if (k === 'DON') dons++;
+            else prets++;
+            if (item.eligibility?.eligible) eligibles++;
+        }
+        return { all: catalog.length, prets, dons, eligibles };
+    }, [catalog]);
+
+    if (loading) {
+        return (
+            <div className="pfo-loading" role="status">
+                <div className="pfo-spinner" />
+                <span>Chargement des prestations publiées…</span>
+            </div>
+        );
+    }
 
     return (
-        <PretFrontShell
-            title="Prêts & Dons disponibles"
-            subtitle={
-                profile
-                    ? `Profil connecté : ${profile.population === 'RETIRED' ? 'Retraité' : 'Actif'} · ${profile.gradeLabel} · PPR ${profile.matricule}`
-                    : 'Votre éligibilité et votre formule (Prêt ou Don) sont calculées automatiquement depuis votre profil.'
-            }
-        >
-            {error && <div className="pfo-alert danger mb-3">{error}</div>}
-
-            {loading ? (
-                <div className="pfo-card" style={{ textAlign: 'center', padding: 40 }}>
-                    <div className="spinner-border text-primary mx-auto mb-2" role="status" />
-                    <div style={{ color: 'var(--pfo-muted)' }}>Chargement des prestations publiées…</div>
-                </div>
-            ) : catalog.length === 0 ? (
-                <div className="pfo-card" style={{ textAlign: 'center', padding: 40 }}>
-                    <h4 style={{ color: 'var(--pfo-navy)', marginBottom: 8 }}>
-                        Aucune prestation Prêt/Don publiée pour le moment
-                    </h4>
-                    <p style={{ color: 'var(--pfo-muted)', margin: 0 }}>
-                        Les prestations publiées par la Fondation apparaîtront automatiquement ici.
+        <div>
+            <div className="pfo-heading">
+                <div>
+                    <h1>Prestations Prêts &amp; Dons</h1>
+                    <p>
+                        {profile
+                            ? `Votre éligibilité et votre formule applicable sont calculées automatiquement selon votre profil (${
+                                  profile.population === 'RETIRED' ? 'Retraité' : 'Actif'
+                              } · ${profile.gradeLabel || 'Adhérent'} · PPR ${profile.matricule}).`
+                            : 'Découvrez l’ensemble des prêts et dons actuellement ouverts par la Fondation.'}
                     </p>
                 </div>
+                <div className="pfo-actions">
+                    <button type="button" className="pfo-btn secondary" onClick={refreshAll}>
+                        <PretIcon name="refresh" size={16} />
+                        <span>Actualiser</span>
+                    </button>
+                    <Link to="/pret/simulation" className="pfo-btn">
+                        <PretIcon name="chart" size={16} />
+                        <span>Simulateur</span>
+                    </Link>
+                </div>
+            </div>
+
+            {error && (
+                <div className="pfo-note danger" style={{ marginBottom: 20 }} role="alert">
+                    <PretIcon name="alert" size={18} />
+                    <div>{error}</div>
+                </div>
+            )}
+
+            {/* Search & Filters */}
+            {catalog.length > 0 && (
+                <div
+                    className="pfo-panel"
+                    style={{
+                        padding: '14px 18px',
+                        marginBottom: 22,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 14,
+                        flexWrap: 'wrap',
+                    }}
+                >
+                    <div className="pfo-search">
+                        <PretIcon name="search" size={16} />
+                        <input
+                            type="search"
+                            placeholder="Rechercher une prestation ou campagne…"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            style={{
+                                width: '100%',
+                                border: '1px solid #CFDBE1',
+                                borderRadius: 8,
+                                padding: '9px 12px',
+                                fontSize: 13.5,
+                            }}
+                        />
+                    </div>
+
+                    <div className="pfo-filter-pills" role="group" aria-label="Filtrer les prestations">
+                        {(
+                            [
+                                ['ALL', `Toutes (${counts.all})`],
+                                ['PRET', `Prêts (${counts.prets})`],
+                                ['DON', `Dons (${counts.dons})`],
+                                ['ELIGIBLE', `Éligibles (${counts.eligibles})`],
+                            ] as [FilterMode, string][]
+                        ).map(([key, label]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                className={`pfo-filter-pill${filter === key ? ' active' : ''}`}
+                                onClick={() => setFilter(key)}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {filteredCatalog.length === 0 ? (
+                <div className="pfo-panel">
+                    <div className="pfo-empty">
+                        <PretIcon name="layers" size={34} />
+                        <h3>
+                            {catalog.length === 0
+                                ? 'Aucune prestation Prêt/Don publiée pour le moment'
+                                : 'Aucune prestation ne correspond à votre filtre'}
+                        </h3>
+                        <p>
+                            {catalog.length === 0
+                                ? 'Les prestations publiées par la Fondation apparaîtront automatiquement ici.'
+                                : 'Essayez de modifier votre recherche ou réinitialisez les filtres.'}
+                        </p>
+                        {catalog.length > 0 && (
+                            <button
+                                type="button"
+                                className="pfo-btn secondary small"
+                                onClick={() => {
+                                    setSearch('');
+                                    setFilter('ALL');
+                                }}
+                            >
+                                Afficher toutes les prestations
+                            </button>
+                        )}
+                    </div>
+                </div>
             ) : (
-                <div className="pfo-grid">
-                    {catalog.map((item) => {
+                <div className="pfo-loans-strip">
+                    {filteredCatalog.map((item) => {
                         const formula = item.resolvedFormula;
-                        const kind = formula?.benefitKind || item.nature;
+                        const kind = (formula?.benefitKind || item.nature || 'PRET').toUpperCase();
                         const isDon = kind === 'DON';
-                        const eligible = item.eligibility?.eligible;
+                        const eligible = Boolean(item.eligibility?.eligible);
+                        const savedStep = readWizardDraftStep(
+                            profile?.matricule,
+                            item.versionId,
+                            item.frontStepsCount
+                        );
+                        const tileColor = isDon ? 'success' : item.color || 'pink';
 
                         return (
-                            <div key={item.versionId} className="pfo-card">
-                                <div className="pfo-badges">
-                                    <span
-                                        className={`pfo-badge ${
-                                            isDon ? 'success' : item.nature === 'PRET_DON' ? 'pink' : 'navy'
-                                        }`}
-                                    >
+                            <article key={item.versionId} className={`pfo-loan-tile ${tileColor}`}>
+                                <div className="pfo-loan-tile-head">
+                                    <span className="pfo-loan-rate-badge">
                                         {item.nature === 'PRET_DON'
                                             ? isDon
                                                 ? 'Don (selon votre échelle)'
                                                 : 'Prêt (selon votre échelle)'
                                             : isDon
                                             ? 'Don'
-                                            : 'Prêt'}
+                                            : Number(item.annualRate || 0) === 0
+                                            ? 'Prêt · Taux 0 %'
+                                            : `Prêt · ${item.annualRate} %`}
                                     </span>
-                                    {item.badge && <span className="pfo-badge pink">{item.badge}</span>}
-                                    <span className={`pfo-badge ${eligible ? 'success' : 'danger'}`}>
+
+                                    <span className={`pfo-tag ${eligible ? '' : 'danger'}`}>
                                         {eligible ? 'Éligible' : 'Non éligible'}
                                     </span>
                                 </div>
 
-                                <div>
-                                    <h3 style={{ margin: '0 0 4px', fontSize: 19, color: 'var(--pfo-navy)' }}>
-                                        {item.label}
-                                    </h3>
-                                    <div style={{ fontSize: 13, color: 'var(--pfo-muted)' }}>{item.campaignTitle}</div>
+                                <h3>{item.label}</h3>
+                                <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 8 }}>
+                                    {item.campaignTitle}
+                                    {item.badge ? ` · ${item.badge}` : ''}
                                 </div>
 
-                                {item.description && (
-                                    <p style={{ margin: 0, fontSize: 13.5, color: '#334155', lineHeight: 1.5 }}>
-                                        {item.description}
-                                    </p>
+                                {(item.description || item.tagline) && (
+                                    <p className="pfo-loan-desc">{item.description || item.tagline}</p>
                                 )}
 
                                 {formula && (
-                                    <div className="pfo-soft-box">
-                                        <div style={{ fontSize: 12, color: 'var(--pfo-muted)', marginBottom: 4 }}>
-                                            Formule applicable à votre profil :
+                                    <div className="pfo-loan-formula-box">
+                                        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 3 }}>
+                                            Formule applicable à votre profil
                                         </div>
-                                        <div style={{ fontWeight: 700, color: 'var(--pfo-navy)', fontSize: 15 }}>
-                                            {formula.calculationMode === 'FIXED'
-                                                ? formatDh(formula.minAmount)
-                                                : formula.calculationMode === 'PERCENTAGE'
-                                                ? `${formula.percentageRate}% du montant déclaré`
-                                                : `${formatDh(formula.minAmount)} – ${formatDh(formula.maxAmount)}`}
+                                        <div className="pfo-formula-amount">
+                                            {formatFormulaAmount(formula)}
                                         </div>
-                                        <div style={{ fontSize: 12.5, color: 'var(--pfo-muted)', marginTop: 4 }}>
-                                            {isDon
-                                                ? 'Sans remboursement (Don)'
-                                                : `Taux : ${item.annualRate ?? 0} %${
-                                                      formula.maxMonths
-                                                          ? ` · ${formula.maxMonths} mois max`
-                                                          : formula.maxYears
-                                                          ? ` · ${formula.maxYears} ans max`
-                                                          : ''
-                                                  }`}
+                                        <div className="pfo-formula-meta">
+                                            {formatFormulaSummaryMeta(item)} · {item.frontStepsCount} étapes
                                         </div>
                                     </div>
                                 )}
@@ -133,78 +230,93 @@ export const PretCatalogPage: React.FC = () => {
                                 {item.advantages && item.advantages.length > 0 && (
                                     <ul
                                         style={{
-                                            margin: 0,
-                                            paddingInlineStart: 18,
-                                            fontSize: 13,
-                                            color: '#334155',
+                                            margin: '0 0 14px',
+                                            paddingLeft: 18,
+                                            fontSize: 12.5,
+                                            color: '#3B5665',
                                             lineHeight: 1.6,
                                         }}
                                     >
                                         {item.advantages.slice(0, 3).map((adv, idx) => (
-                                            <li key={idx}>
-                                                <strong>{adv.titleFr}</strong>
-                                            </li>
+                                            <li key={idx}>{adv.titleFr}</li>
                                         ))}
                                     </ul>
                                 )}
 
-                                {!eligible && item.eligibility?.blockingMessages?.length > 0 && (
-                                    <div className="pfo-alert danger" style={{ fontSize: 12.5 }}>
-                                        <strong>Conditions bloquantes :</strong>
-                                        <ul style={{ margin: '4px 0 0', paddingInlineStart: 18 }}>
-                                            {item.eligibility.blockingMessages.map((msg, i) => (
-                                                <li key={i}>{msg}</li>
-                                            ))}
-                                        </ul>
-                                    </div>
-                                )}
+                                {!eligible &&
+                                    item.eligibility?.blockingMessages &&
+                                    item.eligibility.blockingMessages.length > 0 && (
+                                        <div
+                                            className="pfo-note danger"
+                                            style={{
+                                                padding: '10px 12px',
+                                                fontSize: 12,
+                                                marginBottom: 14,
+                                            }}
+                                        >
+                                            <PretIcon name="alert" size={15} />
+                                            <div>
+                                                <strong>Conditions bloquantes :</strong>
+                                                <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
+                                                    {item.eligibility.blockingMessages.map((msg, idx) => (
+                                                        <li key={idx}>{msg}</li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    )}
 
-                                <div style={{ marginTop: 'auto', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                                <div className="pfo-loan-tile-actions">
                                     {item.activeRequestId ? (
                                         <button
                                             type="button"
-                                            className="pfo-btn navy"
-                                            style={{ flex: 1 }}
-                                            onClick={() => navigate(`/pret/mes-demandes/${item.activeRequestId}`)}
-                                        >
-                                            <i className="bi bi-eye" /> Suivre ma demande en cours
-                                        </button>
-                                    ) : (() => {
-                                        let savedStepNum: number | null = null;
-                                        try {
-                                            const raw = localStorage.getItem(
-                                                `pret_wizard_draft_${catalog.memberProfile.matricule}_${item.versionId}`
-                                            );
-                                            if (raw) {
-                                                const parsed = JSON.parse(raw);
-                                                if (typeof parsed.stepIdx === 'number' && parsed.stepIdx > 0) {
-                                                    savedStepNum = Math.min(parsed.stepIdx + 1, item.frontStepsCount || parsed.stepIdx + 1);
-                                                }
+                                            className="pfo-btn navy small"
+                                            onClick={() =>
+                                                navigate(`/pret/mes-demandes/${item.activeRequestId}`)
                                             }
-                                        } catch {
-                                            // ignore
-                                        }
-                                        return (
-                                            <button
-                                                type="button"
-                                                className="pfo-btn"
-                                                style={{ flex: 1 }}
-                                                disabled={!eligible}
-                                                onClick={() => navigate(`/pret/demande/${item.versionId}`)}
-                                            >
-                                                <i className="bi bi-arrow-right-circle" />{' '}
-                                                {savedStepNum
-                                                    ? `Reprendre ma demande (Étape ${savedStepNum} / ${item.frontStepsCount})`
-                                                    : `Déposer une demande (${item.frontStepsCount} étapes)`}
-                                            </button>
-                                        );
-                                    })()}
+                                        >
+                                            <PretIcon name="file" size={14} />
+                                            <span>Suivre ma demande</span>
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className="pfo-btn small"
+                                            disabled={!eligible}
+                                            onClick={() =>
+                                                navigate(`/pret/demande/${item.versionId}`)
+                                            }
+                                        >
+                                            <PretIcon name="plus" size={14} />
+                                            <span>
+                                                {savedStep
+                                                    ? `Reprendre (Étape ${savedStep}/${item.frontStepsCount})`
+                                                    : 'Demander'}
+                                            </span>
+                                        </button>
+                                    )}
+
+                                    <Link
+                                        to={`/pret/simulation?versionId=${item.versionId}`}
+                                        className="pfo-btn secondary small"
+                                    >
+                                        Simuler
+                                    </Link>
+
+                                    <Link
+                                        to={`/pret/prestations/${item.versionId}`}
+                                        className="pfo-textlink"
+                                        style={{ marginLeft: 'auto' }}
+                                    >
+                                        <span>Détails</span>
+                                        <PretIcon name="chevron" size={14} />
+                                    </Link>
                                 </div>
-                            </div>
+                            </article>
                         );
                     })}
                 </div>
             )}
-        </PretFrontShell>
+        </div>
     );
 };

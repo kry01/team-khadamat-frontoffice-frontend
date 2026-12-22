@@ -112,6 +112,7 @@ export interface RepaymentOption {
     minGrade?: number | null;
     maxGrade?: number | null;
     amountCap?: number | null;
+    rangeId?: number | null;
 }
 
 export interface ChargeItem {
@@ -126,6 +127,10 @@ export interface ChargeItem {
     description?: string | null;
     descriptionAr?: string | null;
     toConfirm: boolean;
+    conditionField?: string | null;
+    conditionOperator?: string | null;
+    conditionValue?: string | null;
+    conditionValueMax?: string | null;
 }
 
 export interface CustomParamItem {
@@ -176,6 +181,22 @@ export interface WizardStepItem {
     condition: string;
 }
 
+export interface WorkflowStepItem {
+    id: number;
+    code: string;
+    frontofficeLabel: string;
+    frontofficeLabelAr?: string | null;
+    frontDescription?: string | null;
+    frontDescriptionAr?: string | null;
+    stepOrder: number;
+    responsibleRole: string;
+    expectedMemberAction: string;
+    condition: string;
+    badgeKind: string;
+    initialState: boolean;
+    finalState: boolean;
+}
+
 export interface CatalogDetail {
     prestation: CatalogPrestation;
     memberProfile: MemberProfile;
@@ -188,6 +209,9 @@ export interface CatalogDetail {
     frontSteps: WizardStepItem[];
     allowWithdrawal: boolean;
     withdrawalStatuses: string[];
+    notaryRibPhase?: 'NONE' | 'CREATION' | 'COMPLEMENT' | string;
+    matchingFormulas?: ResolvedFormula[];
+    workflowSteps?: WorkflowStepItem[];
 }
 
 export interface AmortizationLine {
@@ -214,6 +238,13 @@ export interface AmortizationPreview {
     firstDueDate?: string | null;
     lastDueDate?: string | null;
     schedule: AmortizationLine[];
+    qcApplicable?: boolean;
+    currentQc?: number | null;
+    qcAfterInstalment?: number | null;
+    qcThreshold?: number | null;
+    qcCompliant?: boolean;
+    qcMessage?: string | null;
+    maxInstalmentsByRetirement?: number | null;
 }
 
 export interface UploadedFileResponse {
@@ -226,6 +257,7 @@ export interface UploadedFileResponse {
 
 export interface SubmitDemandePayload {
     versionId: number;
+    rangeId?: number | null;
     requestedAmount?: number | null;
     declaredBaseAmount?: number | null;
     instalments?: number | null;
@@ -237,6 +269,7 @@ export interface SubmitDemandePayload {
     notaryPhone?: string | null;
     notaryAddress?: string | null;
     notaryRib?: string | null;
+    notaryDocumentFileId?: number | null;
     customParameters: Record<string, string>;
     consents: { consentType: string; accepted: boolean; consentText: string }[];
     uploadedDocuments: { requiredDocumentId: number; fileId: number }[];
@@ -316,6 +349,15 @@ export interface DemandeContract {
     schedule: DemandeScheduleLine[];
 }
 
+export interface DemandeRejectionItem {
+    id: number;
+    reasonCode?: string | null;
+    reasonLabel: string;
+    reasonLabelAr?: string | null;
+    comment?: string | null;
+    recordedAtUtc: string;
+}
+
 export interface MemberDemandeDetail {
     summary: MemberDemandeSummary;
     ribSnapshot?: string | null;
@@ -330,4 +372,6 @@ export interface MemberDemandeDetail {
     documents: DemandeDocumentItem[];
     history: DemandeHistoryItem[];
     contract?: DemandeContract | null;
+    workflowSteps?: WorkflowStepItem[];
+    rejections?: DemandeRejectionItem[];
 }

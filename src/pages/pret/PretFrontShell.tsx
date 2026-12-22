@@ -1,208 +1,344 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { BiArrowBack } from 'react-icons/bi';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { pretFrontApi } from '../../api/pret/pretFrontApi';
-import type { MemberProfile } from '../../model/pret/pretFrontTypes';
-import '../../css/EstivageDetails.css';
+import { extractFrontPretError, pretFrontApi } from '../../api/pret/pretFrontApi';
+import type { CatalogPrestation, MemberDemandeSummary, MemberProfile } from '../../model/pret/pretFrontTypes';
+import { PretIcon, type PretFrontIconName } from './PretIcon';
+import { formatDh, getInitials } from './pretFrontUtils';
 import '../../css/pret/pretFront.css';
 
 const PROJET_1_LOGIN_URL = import.meta.env.VITE_PROJET_1_LOGIN_URL;
 
-interface PretFrontShellProps {
-    title: string;
-    subtitle?: string;
-    backTo?: string;
-    backLabel?: string;
-    headerRight?: React.ReactNode;
-    children: React.ReactNode;
+interface PretFrontContextValue {
+    profile: MemberProfile | null;
+    catalog: CatalogPrestation[];
+    demandes: MemberDemandeSummary[];
+    loading: boolean;
+    error: string | null;
+    refreshAll: () => Promise<void>;
 }
 
-export const PretFrontShell: React.FC<PretFrontShellProps> = ({
-    title,
-    subtitle,
-    backTo = '/espace-personnel',
-    backLabel = 'Retour',
-    headerRight,
-    children,
-}) => {
+const PretFrontContext = createContext<PretFrontContextValue>({
+    profile: null,
+    catalog: [],
+    demandes: [],
+    loading: true,
+    error: null,
+    refreshAll: async () => {},
+});
+
+export function usePretFront(): PretFrontContextValue {
+    return useContext(PretFrontContext);
+}
+
+interface SidebarNavItem {
+    to: string;
+    label: string;
+    icon: PretFrontIconName;
+    end?: boolean;
+    badgeCount?: number;
+    badgeTone?: 'pink' | 'navy';
+}
+
+export const PretFrontLayout: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { user, logout } = useAuth();
+
     const [profile, setProfile] = useState<MemberProfile | null>(null);
-    const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    const [catalog, setCatalog] = useState<CatalogPrestation[]>([]);
+    const [demandes, setDemandes] = useState<MemberDemandeSummary[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    const [dropdownOpen, setDropdownOpen] = useState(false);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement | null>(null);
 
-    const isCatalog = location.pathname === '/pret' || location.pathname.startsWith('/pret/demande');
-    const isTracking = location.pathname.startsWith('/pret/mes-demandes');
-
-    useEffect(() => {
-        let active = true;
-        pretFrontApi
-            .getProfile()
-            .then((p) => {
-                if (active) setProfile(p);
-            })
-            .catch(() => {});
-        return () => {
-            active = false;
-        };
+    const refreshAll = useCallback(async () => {
+        setLoading(true);
+        setError(null);
+        try {
+            const [prof, items, reqs] = await Promise.all([
+                pretFrontApi.getProfile(),
+                pretFrontApi.getCatalog(),
+                pretFrontApi.listMyDemandes(),
+            ]);
+            setProfile(prof);
+            setCatalog(Array.isArray(items) ? items : []);
+            setDemandes(Array.isArray(reqs) ? reqs : []);
+        } catch (err) {
+            setError(extractFrontPretError(err));
+        } finally {
+            setLoading(false);
+        }
     }, []);
 
     useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
+        refreshAll();
+    }, [refreshAll]);
+
+    useEffect(() => {
+        setMobileMenuOpen(false);
+    }, [location.pathname]);
+
+    useEffect(() => {
+        const handleOutside = (event: MouseEvent) => {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-                setIsDropdownOpen(false);
+                setDropdownOpen(false);
             }
         };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        document.addEventListener('mousedown', handleOutside);
+        return () => document.removeEventListener('mousedown', handleOutside);
     }, []);
 
     const handleLogout = async () => {
-        setIsDropdownOpen(false);
+        setDropdownOpen(false);
         await logout();
         if (PROJET_1_LOGIN_URL) {
             window.location.replace(PROJET_1_LOGIN_URL);
         }
     };
 
-    const displayName = profile?.fullName || user?.matricule || 'Utilisateur';
+    const actionNeededCount = useMemo(
+        () =>
+            demandes.filter((d) =>
+                ['RESCAN_DOC', 'UPLOAD_PHASE2_DOC'].includes((d.expectedMemberAction || '').toUpperCase())
+            ).length,
+        [demandes]
+    );
+
+    const navItems: SidebarNavItem[] = useMemo(
+        () => [
+            { to: '/pret', label: 'Tableau de bord', icon: 'grid', end: true },
+            {
+                to: '/pret/prestations',
+                label: 'Prestations Prêts & Dons',
+                icon: 'layers',
+                badgeCount: catalog.length > 0 ? catalog.length : undefined,
+                badgeTone: 'navy',
+            },
+            {
+                to: '/pret/mes-demandes',
+                label: 'Mes demandes',
+                icon: 'file',
+                badgeCount: actionNeededCount > 0 ? actionNeededCount : demandes.length > 0 ? demandes.length : undefined,
+                badgeTone: actionNeededCount > 0 ? 'pink' : 'navy',
+            },
+            { to: '/pret/simulation', label: 'Simulateur', icon: 'chart' },
+        ],
+        [catalog.length, demandes.length, actionNeededCount]
+    );
+
+    const breadcrumbTrail = useMemo(() => {
+        const p = location.pathname;
+        const items: { label: string; to?: string }[] = [
+            { label: 'Espace Personnel', to: '/espace-personnel' },
+            { label: 'Prêts & Dons', to: '/pret' },
+        ];
+        if (p === '/pret' || p === '/pret/') {
+            items[items.length - 1] = { label: 'Tableau de bord' };
+        } else if (p.startsWith('/pret/prestations/')) {
+            items.push({ label: 'Prestations', to: '/pret/prestations' });
+            items.push({ label: 'Détail de la prestation' });
+        } else if (p.startsWith('/pret/prestations')) {
+            items.push({ label: 'Prestations Prêts & Dons' });
+        } else if (p.startsWith('/pret/demande/')) {
+            items.push({ label: 'Prestations', to: '/pret/prestations' });
+            items.push({ label: 'Nouvelle demande' });
+        } else if (p.startsWith('/pret/mes-demandes/')) {
+            items.push({ label: 'Mes demandes', to: '/pret/mes-demandes' });
+            items.push({ label: 'Suivi du dossier' });
+        } else if (p.startsWith('/pret/mes-demandes')) {
+            items.push({ label: 'Mes demandes' });
+        } else if (p.startsWith('/pret/simulation')) {
+            items.push({ label: 'Simulateur' });
+        }
+        return items;
+    }, [location.pathname]);
+
+    const displayName = profile?.fullName || user?.matricule || 'Adhérent';
     const matricule = profile?.matricule || user?.matricule || '';
+    const populationLabel = profile
+        ? `${profile.population === 'RETIRED' ? 'Retraité' : 'Actif'} · ${profile.gradeLabel || 'Adhérent'}`
+        : 'Espace adhérent';
+
+    const ctxValue = useMemo(
+        () => ({ profile, catalog, demandes, loading, error, refreshAll }),
+        [profile, catalog, demandes, loading, error, refreshAll]
+    );
 
     return (
-        <div className="estivage-details" style={{ minHeight: '100vh', paddingBottom: 48 }}>
-            {/* Exact same User Info Bar as Estivage & other Khadamat Front-Office pages */}
-            <div id="userInfoBar" className="user-info-bar">
-                <div className="container d-flex justify-content-between align-items-center">
-                    <div
-                        className="logo-section"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => navigate('/espace-personnel')}
-                    >
-                        <strong>
-                            <img src="/images.jpeg" className="logo-img" alt="FOS Logo" />
-                        </strong>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="btn btn-dashboard"
-                        onClick={() => navigate('/espace-personnel')}
-                    >
-                        <strong>Tableau de bord</strong>
-                    </button>
-
-                    <div className="user-menu-container" ref={dropdownRef}>
+        <PretFrontContext.Provider value={ctxValue}>
+            <div className="pfo-app">
+                {/* Top Header */}
+                <header className="pfo-header">
+                    <div className="pfo-header-left">
                         <button
                             type="button"
-                            className="btn btn-user-profile"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setIsDropdownOpen((prev) => !prev);
-                            }}
-                            aria-expanded={isDropdownOpen}
-                            aria-haspopup="true"
+                            className="pfo-menu-toggle"
+                            aria-label="Ouvrir le menu"
+                            onClick={() => setMobileMenuOpen((v) => !v)}
                         >
-                            <div className="user-info">
-                                <span className="user-name">{displayName}</span>
-                            </div>
-                            <div className="user-avatar">
-                                <i className="bi bi-person-circle"></i>
-                            </div>
-                            <div className={`dropdown-arrow ${isDropdownOpen ? 'open' : ''}`}>
-                                <i className="bi bi-chevron-down"></i>
-                            </div>
+                            <PretIcon name={mobileMenuOpen ? 'close' : 'menu'} size={20} />
                         </button>
 
                         <div
-                            className={`dropdown-menu ${isDropdownOpen ? 'show' : ''}`}
-                            style={{
-                                display: isDropdownOpen ? 'block' : 'none',
-                                position: 'absolute',
-                                top: 'calc(100% + 10px)',
-                                right: 0,
-                                zIndex: 9999,
-                            }}
+                            className="pfo-brand"
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => navigate('/pret')}
+                            onKeyDown={(e) => e.key === 'Enter' && navigate('/pret')}
                         >
-                            <div className="dropdown-header">
-                                <div className="user-avatar-large">
-                                    <i className="bi bi-person-circle"></i>
-                                </div>
-                                <div className="user-details">
-                                    <div className="user-detail-name">{displayName}</div>
-                                    <div className="user-detail-matricule">{matricule}</div>
-                                </div>
+                            <img src="/images/logo-fos.png" alt="FOS-MEF" />
+                            <div className="pfo-brand-text">
+                                <strong>FOS-MEF · Prêts &amp; Dons</strong>
+                                <span>PORTAIL KHADAMAT · ESPACE ADHÉRENT</span>
                             </div>
-                            <div className="dropdown-divider"></div>
-                            <button
-                                type="button"
-                                className="dropdown-item"
-                                onClick={() => {
-                                    setIsDropdownOpen(false);
-                                    navigate('/profile', { state: { matricule } });
-                                }}
-                            >
-                                <i className="bi bi-person me-2"></i>
-                                <span>Mon Profil</span>
-                                <i className="bi bi-chevron-right arrow-right"></i>
-                            </button>
-                            <div className="dropdown-divider"></div>
-                            <button type="button" className="dropdown-item logout-item" onClick={handleLogout}>
-                                <i className="bi bi-box-arrow-right me-2"></i>
-                                <span>Déconnexion</span>
-                            </button>
                         </div>
                     </div>
+
+                    <div className="pfo-header-right">
+                        <Link to="/espace-personnel" className="pfo-btn secondary small">
+                            <PretIcon name="home" size={15} />
+                            <span>Espace Personnel</span>
+                        </Link>
+
+                        <div className="pfo-user-menu" ref={dropdownRef}>
+                            <button
+                                type="button"
+                                className="pfo-user-trigger"
+                                onClick={() => setDropdownOpen((v) => !v)}
+                                aria-expanded={dropdownOpen}
+                                aria-haspopup="true"
+                            >
+                                <span className="pfo-avatar">{getInitials(displayName)}</span>
+                                <span className="pfo-user-meta">
+                                    <strong>{displayName}</strong>
+                                    <small>{matricule ? `PPR ${matricule}` : populationLabel}</small>
+                                </span>
+                                <PretIcon name="chevronDown" size={16} />
+                            </button>
+
+                            {dropdownOpen && (
+                                <div className="pfo-dropdown" role="menu">
+                                    <div className="pfo-dropdown-head">
+                                        <strong>{displayName}</strong>
+                                        <small>{populationLabel}</small>
+                                        {matricule && <small>Matricule PPR : {matricule}</small>}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="pfo-dropdown-item"
+                                        onClick={() => {
+                                            setDropdownOpen(false);
+                                            navigate('/profile', { state: { matricule } });
+                                        }}
+                                    >
+                                        <PretIcon name="user" size={16} />
+                                        <span>Mon Profil</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="pfo-dropdown-item"
+                                        onClick={() => {
+                                            setDropdownOpen(false);
+                                            navigate('/espace-personnel');
+                                        }}
+                                    >
+                                        <PretIcon name="home" size={16} />
+                                        <span>Toutes les prestations Khadamat</span>
+                                    </button>
+                                    <div className="pfo-dropdown-sep" />
+                                    <button
+                                        type="button"
+                                        className="pfo-dropdown-item danger"
+                                        onClick={handleLogout}
+                                    >
+                                        <PretIcon name="logout" size={16} />
+                                        <span>Déconnexion</span>
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </header>
+
+                {/* Body: Left Sidebar + Content Canvas */}
+                <div className="pfo-body">
+                    <div
+                        className={`pfo-sidebar-backdrop${mobileMenuOpen ? ' open' : ''}`}
+                        onClick={() => setMobileMenuOpen(false)}
+                    />
+                    <aside className={`pfo-sidebar${mobileMenuOpen ? ' open' : ''}`}>
+                        <div className="pfo-identity">
+                            <span className="pfo-avatar">{getInitials(displayName)}</span>
+                            <div className="pfo-identity-text">
+                                <strong title={displayName}>{displayName}</strong>
+                                <small>{populationLabel}</small>
+                            </div>
+                        </div>
+
+                        <div className="pfo-side-group">Mon espace Prêts &amp; Dons</div>
+                        <nav className="pfo-side-nav" aria-label="Navigation Prêts et Dons">
+                            {navItems.map((item) => (
+                                <NavLink
+                                    key={item.to}
+                                    to={item.to}
+                                    end={item.end}
+                                    className={({ isActive }) => `pfo-side-link${isActive ? ' active' : ''}`}
+                                >
+                                    <PretIcon name={item.icon} size={18} />
+                                    <span>{item.label}</span>
+                                    {item.badgeCount !== undefined && (
+                                        <span
+                                            className={`pfo-pill-count${
+                                                item.badgeTone === 'navy' ? ' navy' : ''
+                                            }`}
+                                        >
+                                            {item.badgeCount}
+                                        </span>
+                                    )}
+                                </NavLink>
+                            ))}
+                        </nav>
+
+                        <div className="pfo-sidebar-bottom">
+                            <button
+                                type="button"
+                                className="pfo-side-link"
+                                onClick={() => navigate('/profile', { state: { matricule } })}
+                            >
+                                <PretIcon name="user" size={18} />
+                                <span>Mon Profil</span>
+                            </button>
+                            <Link to="/espace-personnel" className="pfo-side-link">
+                                <PretIcon name="home" size={18} />
+                                <span>Retour à l’Espace Personnel</span>
+                            </Link>
+                        </div>
+                    </aside>
+
+                    <main id="pfo-main" className="pfo-main">
+                        <nav className="pfo-crumbs" aria-label="Fil d'Ariane">
+                            {breadcrumbTrail.map((crumb, idx) => (
+                                <React.Fragment key={`${crumb.label}-${idx}`}>
+                                    {idx > 0 && <PretIcon name="chevron" size={13} />}
+                                    {crumb.to ? (
+                                        <Link to={crumb.to}>{crumb.label}</Link>
+                                    ) : (
+                                        <span className="current">{crumb.label}</span>
+                                    )}
+                                </React.Fragment>
+                            ))}
+                        </nav>
+
+                        <Outlet />
+                    </main>
                 </div>
             </div>
-
-            {/* Same clean page header strip as Estivage */}
-            <div className="estivage-header">
-                <div className="container d-flex flex-wrap align-items-center justify-content-between gap-3">
-                    <div>
-                        <h1 style={{ margin: 0 }}>{title}</h1>
-                        {subtitle && (
-                            <div style={{ fontSize: 13.5, color: '#5c6e80', marginTop: 4 }}>{subtitle}</div>
-                        )}
-                    </div>
-                    <div className="d-flex align-items-center gap-2 flex-wrap">
-                        <button
-                            type="button"
-                            className={`pfo-nav-link${isCatalog ? ' active' : ''}`}
-                            onClick={() => navigate('/pret')}
-                        >
-                            <i className="bi bi-grid me-1" /> Catalogue Prêts &amp; Dons
-                        </button>
-                        <button
-                            type="button"
-                            className={`pfo-nav-link${isTracking ? ' active' : ''}`}
-                            onClick={() => navigate('/pret/mes-demandes')}
-                        >
-                            <i className="bi bi-file-earmark-text me-1" /> Mes demandes
-                        </button>
-                        {headerRight}
-                        <button
-                            type="button"
-                            className="btn btn-sm back-button"
-                            onClick={() => navigate(backTo)}
-                        >
-                            <BiArrowBack /> {backLabel}
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <main className="container" style={{ marginTop: 22 }}>
-                {children}
-            </main>
-        </div>
+        </PretFrontContext.Provider>
     );
 };
 
-export function formatDh(val: number | string | null | undefined): string {
-    if (val === null || val === undefined || val === '') return '—';
-    const num = Number(val);
-    if (Number.isNaN(num)) return '—';
-    return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(num)} DH`;
-}
+export { formatDh };

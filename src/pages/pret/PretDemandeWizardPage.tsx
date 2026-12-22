@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { extractFrontPretError, pretFrontApi } from '../../api/pret/pretFrontApi';
 import type {
     AmortizationPreview,
@@ -7,11 +7,19 @@ import type {
     UploadedFileResponse,
     WizardStepItem,
 } from '../../model/pret/pretFrontTypes';
-import { formatDh, PretFrontShell } from './PretFrontShell';
+import { usePretFront } from './PretFrontShell';
+import { PretIcon } from './PretIcon';
+import {
+    formatDateFr,
+    formatDh,
+    getWizardDraftKey,
+    repaymentModeLabel,
+} from './pretFrontUtils';
 
 export const PretDemandeWizardPage: React.FC = () => {
     const { versionId } = useParams<{ versionId: string }>();
     const navigate = useNavigate();
+    const { refreshAll } = usePretFront();
 
     const [detail, setDetail] = useState<CatalogDetail | null>(null);
     const [loading, setLoading] = useState(true);
@@ -23,6 +31,7 @@ export const PretDemandeWizardPage: React.FC = () => {
 
     // Dynamic form state
     const [requestedAmount, setRequestedAmount] = useState<number>(0);
+    const [selectedRangeId, setSelectedRangeId] = useState<number | null>(null);
     const [declaredBaseAmount, setDeclaredBaseAmount] = useState<number>(0);
     const [instalments, setInstalments] = useState<number>(12);
     const [repaymentMode, setRepaymentMode] = useState<string>('PRIME');
@@ -35,6 +44,8 @@ export const PretDemandeWizardPage: React.FC = () => {
     const [notaryPhone, setNotaryPhone] = useState('');
     const [notaryAddress, setNotaryAddress] = useState('');
     const [notaryRib, setNotaryRib] = useState('');
+    const [notaryDocFile, setNotaryDocFile] = useState<UploadedFileResponse | null>(null);
+    const [uploadingNotaryDoc, setUploadingNotaryDoc] = useState(false);
 
     // Custom parameters (code -> value)
     const [customValues, setCustomValues] = useState<Record<string, string>>({});
@@ -50,10 +61,8 @@ export const PretDemandeWizardPage: React.FC = () => {
     const [simulation, setSimulation] = useState<AmortizationPreview | null>(null);
     const [simLoading, setSimLoading] = useState(false);
 
-    // Draft persistence guard (so initial defaults never overwrite an existing draft)
+    // Draft persistence guard
     const draftHydratedRef = useRef(false);
-    const getDraftKey = (matricule: number | string, vId: number | string) =>
-        `pret_wizard_draft_${matricule}_${vId}`;
 
     useEffect(() => {
         if (!versionId) return;
@@ -67,20 +76,41 @@ export const PretDemandeWizardPage: React.FC = () => {
                 if (!active) return;
                 setDetail(data);
 
-                // Compute defaults first
-                const f = data.resolvedFormula;
+                const allMatching =
+                    data.matchingFormulas && data.matchingFormulas.length > 0
+                        ? data.matchingFormulas
+                        : data.resolvedFormula
+                        ? [data.resolvedFormula]
+                        : [];
+                let chosenFormula = allMatching[0] || data.resolvedFormula || null;
+
                 let initAmount = 0;
                 let initBase = 0;
-                if (f) {
-                    if (f.calculationMode === 'FIXED' || f.calculationMode === 'RANGE') {
-                        initAmount = Number(f.minAmount || 0);
+                if (chosenFormula) {
+                    if (
+                        chosenFormula.calculationMode === 'FIXED' ||
+                        chosenFormula.calculationMode === 'RANGE'
+                    ) {
+                        initAmount = Number(chosenFormula.minAmount || 0);
                     } else {
                         initBase = 2000;
                     }
                 }
-                const firstRep = data.repaymentOptions?.[0];
+
+                const findPoolForRange = (rId?: number | null) => {
+                    const linked =
+                        rId != null
+                            ? (data.repaymentOptions || []).filter((o) => o.rangeId === rId)
+                            : [];
+                    if (linked.length > 0) return linked;
+                    const globals = (data.repaymentOptions || []).filter((o) => o.rangeId == null);
+                    return globals.length > 0 ? globals : data.repaymentOptions || [];
+                };
+
+                let firstRep = findPoolForRange(chosenFormula?.rangeId)[0];
                 let initRepMode = firstRep ? firstRep.mode : 'PRIME';
                 let initInst = firstRep ? firstRep.maxInstalments : 12;
+
                 const defaults: Record<string, string> = {};
                 (data.customParameters || []).forEach((cp) => {
                     if (cp.category === 'SAISIE' && cp.defaultValue) {
@@ -88,7 +118,6 @@ export const PretDemandeWizardPage: React.FC = () => {
                     }
                 });
 
-                // Restore saved draft for this member + prestation version if any
                 let restoredStep = 0;
                 let restoredCustom = defaults;
                 let restoredDocs: Record<number, UploadedFileResponse> = {};
@@ -105,10 +134,23 @@ export const PretDemandeWizardPage: React.FC = () => {
 
                 try {
                     const rawDraft = localStorage.getItem(
-                        getDraftKey(data.memberProfile.matricule, data.prestation.versionId)
+                        getWizardDraftKey(data.memberProfile.matricule, data.prestation.versionId)
                     );
                     if (rawDraft) {
                         const parsed = JSON.parse(rawDraft);
+                        if (typeof parsed.selectedRangeId === 'number') {
+                            const matched = allMatching.find(
+                                (f) => f.rangeId === parsed.selectedRangeId
+                            );
+                            if (matched) {
+                                chosenFormula = matched;
+                                firstRep = findPoolForRange(matched.rangeId)[0];
+                                if (firstRep) {
+                                    initRepMode = firstRep.mode;
+                                    initInst = firstRep.maxInstalments;
+                                }
+                            }
+                        }
                         const maxStep = Math.max(0, (data.frontSteps || []).length - 1);
                         if (typeof parsed.stepIdx === 'number') {
                             restoredStep = Math.min(Math.max(0, parsed.stepIdx), maxStep);
@@ -116,13 +158,15 @@ export const PretDemandeWizardPage: React.FC = () => {
                         if (typeof parsed.requestedAmount === 'number' && parsed.requestedAmount > 0) {
                             initAmount = parsed.requestedAmount;
                         }
-                        if (typeof parsed.declaredBaseAmount === 'number' && parsed.declaredBaseAmount > 0) {
+                        if (
+                            typeof parsed.declaredBaseAmount === 'number' &&
+                            parsed.declaredBaseAmount > 0
+                        ) {
                             initBase = parsed.declaredBaseAmount;
                         }
+                        const repPool = findPoolForRange(chosenFormula?.rangeId);
                         if (typeof parsed.repaymentMode === 'string' && parsed.repaymentMode) {
-                            const validRep = (data.repaymentOptions || []).find(
-                                (o) => o.mode === parsed.repaymentMode
-                            );
+                            const validRep = repPool.find((o) => o.mode === parsed.repaymentMode);
                             if (validRep) {
                                 initRepMode = validRep.mode;
                                 if (typeof parsed.instalments === 'number') {
@@ -153,9 +197,10 @@ export const PretDemandeWizardPage: React.FC = () => {
                         }
                     }
                 } catch {
-                    // Ignore malformed draft
+                    // ignore malformed draft
                 }
 
+                setSelectedRangeId(chosenFormula?.rangeId ?? null);
                 setStepIdx(restoredStep);
                 setRequestedAmount(initAmount);
                 setDeclaredBaseAmount(initBase);
@@ -184,15 +229,19 @@ export const PretDemandeWizardPage: React.FC = () => {
         };
     }, [versionId]);
 
-    // Auto-save wizard progress to localStorage whenever state changes
+    // Auto-save wizard progress
     useEffect(() => {
         if (!detail || !draftHydratedRef.current) return;
         try {
-            const key = getDraftKey(detail.memberProfile.matricule, detail.prestation.versionId);
+            const key = getWizardDraftKey(
+                detail.memberProfile.matricule,
+                detail.prestation.versionId
+            );
             localStorage.setItem(
                 key,
                 JSON.stringify({
                     stepIdx,
+                    selectedRangeId,
                     requestedAmount,
                     declaredBaseAmount,
                     instalments,
@@ -213,11 +262,12 @@ export const PretDemandeWizardPage: React.FC = () => {
                 })
             );
         } catch {
-            // Ignore storage quota errors
+            // ignore storage quota errors
         }
     }, [
         detail,
         stepIdx,
+        selectedRangeId,
         requestedAmount,
         declaredBaseAmount,
         instalments,
@@ -236,18 +286,73 @@ export const PretDemandeWizardPage: React.FC = () => {
 
     const steps: WizardStepItem[] = detail?.frontSteps || [];
     const currentStep: WizardStepItem | null = steps[stepIdx] || null;
-    const formula = detail?.resolvedFormula || null;
+    const matchingFormulas = useMemo(() => {
+        if (!detail) return [];
+        if (detail.matchingFormulas && detail.matchingFormulas.length > 0) {
+            return detail.matchingFormulas;
+        }
+        return detail.resolvedFormula ? [detail.resolvedFormula] : [];
+    }, [detail]);
+
+    const formula = useMemo(() => {
+        if (matchingFormulas.length === 0) return null;
+        return matchingFormulas.find((f) => f.rangeId === selectedRangeId) || matchingFormulas[0];
+    }, [matchingFormulas, selectedRangeId]);
+
     const isDon = (formula?.benefitKind || detail?.prestation.nature) === 'DON';
     const calcMode = (formula?.calculationMode || 'RANGE').toUpperCase();
 
+    const formulaRepayments = useMemo(() => {
+        if (!detail || isDon) return [];
+        const linked = formula?.rangeId
+            ? detail.repaymentOptions.filter((o) => o.rangeId === formula.rangeId)
+            : [];
+        if (linked.length > 0) return linked;
+        const globals = detail.repaymentOptions.filter((o) => o.rangeId == null);
+        return globals.length > 0 ? globals : detail.repaymentOptions;
+    }, [detail, formula, isDon]);
+
     const activeRepayment = useMemo(() => {
-        if (!detail || isDon) return null;
+        if (formulaRepayments.length === 0) return null;
         return (
-            detail.repaymentOptions.find((o) => o.mode === repaymentMode) ||
-            detail.repaymentOptions[0] ||
+            formulaRepayments.find((o) => o.mode === repaymentMode) ||
+            formulaRepayments[0] ||
             null
         );
-    }, [detail, repaymentMode, isDon]);
+    }, [formulaRepayments, repaymentMode]);
+
+    const paliers = useMemo(() => {
+        if (!formula || calcMode !== 'RANGE') return [];
+        const min = Number(formula.minAmount || 0);
+        const max = Number(formula.maxAmount || 0);
+        const step = Math.max(1000, Number(formula.stepAmount || 5000));
+        if (min >= max) return [min];
+        const totalSteps = Math.floor((max - min) / step);
+        const stride = totalSteps > 8 ? Math.ceil(totalSteps / 7) * step : step;
+        const list: number[] = [];
+        for (let v = min; v <= max && list.length < 9; v += stride) {
+            list.push(v);
+        }
+        if (list[list.length - 1] !== max) list.push(max);
+        return list;
+    }, [formula, calcMode]);
+
+    const handleSelectFormula = (nextFormula: (typeof matchingFormulas)[number]) => {
+        setSelectedRangeId(nextFormula.rangeId);
+        setRequestedAmount(Number(nextFormula.minAmount || 0));
+        if (detail) {
+            const linked = detail.repaymentOptions.filter((o) => o.rangeId === nextFormula.rangeId);
+            const pool =
+                linked.length > 0
+                    ? linked
+                    : detail.repaymentOptions.filter((o) => o.rangeId == null);
+            const chosenRep = pool.find((o) => o.mode === repaymentMode) || pool[0];
+            if (chosenRep) {
+                setRepaymentMode(chosenRep.mode);
+                setInstalments(chosenRep.maxInstalments);
+            }
+        }
+    };
 
     const phase1Docs = useMemo(
         () => (detail?.requiredDocuments || []).filter((d) => d.documentPhase !== 'PHASE_2'),
@@ -268,11 +373,16 @@ export const PretDemandeWizardPage: React.FC = () => {
         try {
             const sim = await pretFrontApi.simulate({
                 versionId: detail.prestation.versionId,
+                rangeId: formula.rangeId ?? null,
                 requestedAmount:
-                    calcMode === 'RANGE' ? requestedAmount : calcMode === 'FIXED' ? formula.minAmount : null,
+                    calcMode === 'RANGE'
+                        ? requestedAmount
+                        : calcMode === 'FIXED'
+                        ? formula.minAmount
+                        : null,
                 declaredBaseAmount: calcMode === 'PERCENTAGE' ? declaredBaseAmount : null,
                 instalments: isDon ? 0 : instalments,
-                repaymentMode: isDon ? 'NONE' : repaymentMode,
+                repaymentMode: isDon ? 'NONE' : activeRepayment?.mode || repaymentMode,
             });
             setSimulation(sim);
         } catch (err) {
@@ -280,7 +390,17 @@ export const PretDemandeWizardPage: React.FC = () => {
         } finally {
             setSimLoading(false);
         }
-    }, [detail, formula, calcMode, requestedAmount, declaredBaseAmount, isDon, instalments, repaymentMode]);
+    }, [
+        detail,
+        formula,
+        calcMode,
+        requestedAmount,
+        declaredBaseAmount,
+        isDon,
+        instalments,
+        repaymentMode,
+        activeRepayment,
+    ]);
 
     useEffect(() => {
         if (!currentStep) return;
@@ -305,12 +425,16 @@ export const PretDemandeWizardPage: React.FC = () => {
                 .filter(Boolean);
             const fileExt = file.name.split('.').pop()?.toLowerCase() || '';
             if (exts.length > 0 && !exts.includes(fileExt)) {
-                setStepError(`Format non autorisé. Extensions acceptées : ${exts.join(', ').toUpperCase()}.`);
+                setStepError(
+                    `Format non autorisé. Extensions acceptées : ${exts.join(', ').toUpperCase()}.`
+                );
                 return;
             }
         }
         if (maxBytes && file.size > maxBytes) {
-            setStepError(`Fichier trop volumineux (max ${Math.round(maxBytes / (1024 * 1024))} Mo).`);
+            setStepError(
+                `Fichier trop volumineux (max ${Math.round(maxBytes / (1024 * 1024))} Mo).`
+            );
             return;
         }
         setUploadingDocId(docId);
@@ -341,8 +465,9 @@ export const PretDemandeWizardPage: React.FC = () => {
             }
         }
         if (st === 'NOTARY_VALIDATION' && currentStep.mandatory) {
-            if (!notarySurname.trim() || notaryRib.replace(/\s+/g, '').length !== 24) {
-                return 'Veuillez saisir le nom du notaire et un RIB valide de 24 chiffres.';
+            const notaryPhase = (detail.notaryRibPhase || 'CREATION').toUpperCase();
+            if (notaryPhase !== 'COMPLEMENT' && !notaryDocFile) {
+                return 'Veuillez joindre le scan du RIB du notaire ou de l’engagement notarié.';
             }
         }
         if (st === 'AMOUNT_CHOICE' || st === 'AMOUNT_DURATION') {
@@ -351,15 +476,24 @@ export const PretDemandeWizardPage: React.FC = () => {
             }
             if (calcMode === 'RANGE' && formula) {
                 if (requestedAmount < formula.minAmount || requestedAmount > formula.maxAmount) {
-                    return `Le montant doit être compris entre ${formatDh(formula.minAmount)} et ${formatDh(
-                        formula.maxAmount
-                    )}.`;
+                    return `Le montant doit être compris entre ${formatDh(
+                        formula.minAmount
+                    )} et ${formatDh(formula.maxAmount)}.`;
                 }
             }
         }
         if ((st === 'DURATION_CHOICE' || st === 'AMOUNT_DURATION') && !isDon && activeRepayment) {
-            if (instalments < activeRepayment.minInstalments || instalments > activeRepayment.maxInstalments) {
+            if (
+                instalments < activeRepayment.minInstalments ||
+                instalments > activeRepayment.maxInstalments
+            ) {
                 return `Le nombre d’échéances doit être entre ${activeRepayment.minInstalments} et ${activeRepayment.maxInstalments}.`;
+            }
+            if (simulation && simulation.qcApplicable && simulation.qcCompliant === false) {
+                return (
+                    simulation.qcMessage ||
+                    'Quotité cessible insuffisante après prélèvement de cette échéance. Veuillez augmenter le nombre d’échéances ou réduire le montant.'
+                );
             }
         }
         if (st === 'CUSTOM_FIELDS') {
@@ -419,6 +553,7 @@ export const PretDemandeWizardPage: React.FC = () => {
 
             const created = await pretFrontApi.submitDemande({
                 versionId: detail.prestation.versionId,
+                rangeId: formula?.rangeId ?? null,
                 requestedAmount:
                     calcMode === 'RANGE'
                         ? requestedAmount
@@ -427,28 +562,29 @@ export const PretDemandeWizardPage: React.FC = () => {
                         : null,
                 declaredBaseAmount: calcMode === 'PERCENTAGE' ? declaredBaseAmount : null,
                 instalments: isDon ? 0 : instalments,
-                repaymentMode: isDon ? 'NONE' : repaymentMode,
+                repaymentMode: isDon ? 'NONE' : activeRepayment?.mode || repaymentMode,
                 purpose: purpose.trim() || customValues['PARAM_1'] || null,
                 notarySurname: notarySurname.trim() || null,
                 notaryGivenName: notaryGivenName.trim() || null,
                 notaryEmail: notaryEmail.trim() || null,
                 notaryPhone: notaryPhone.trim() || null,
                 notaryAddress: notaryAddress.trim() || null,
-                notaryRib: notaryRib.replace(/\s+/g, '') || null,
+                notaryRib: null,
+                notaryDocumentFileId: notaryDocFile?.fileId ?? null,
                 customParameters: customValues,
                 consents: consentList,
                 uploadedDocuments: docLinks,
             });
 
-            // Clear saved wizard draft upon successful submission
             try {
                 localStorage.removeItem(
-                    getDraftKey(detail.memberProfile.matricule, detail.prestation.versionId)
+                    getWizardDraftKey(detail.memberProfile.matricule, detail.prestation.versionId)
                 );
             } catch {
                 // ignore
             }
 
+            await refreshAll();
             navigate(`/pret/mes-demandes/${created.summary.id}`, {
                 state: { justSubmitted: true },
             });
@@ -459,24 +595,102 @@ export const PretDemandeWizardPage: React.FC = () => {
         }
     };
 
+    const renderFormulaSelector = () => {
+        if (matchingFormulas.length <= 1) return null;
+        return (
+            <div className="pfo-soft-block" style={{ marginBottom: 14 }}>
+                <div
+                    style={{
+                        fontWeight: 700,
+                        color: 'var(--fos-navy)',
+                        fontSize: 13.5,
+                        marginBottom: 10,
+                    }}
+                >
+                    Plusieurs formules sont disponibles pour votre échelle — choisissez votre
+                    formule :
+                </div>
+                <div className="pfo-formula-cards">
+                    {matchingFormulas.map((f) => {
+                        const isSelected = formula?.rangeId === f.rangeId;
+                        const linkedReps = (detail?.repaymentOptions || []).filter(
+                            (o) => o.rangeId === f.rangeId
+                        );
+                        const repSummary =
+                            linkedReps.length > 0
+                                ? linkedReps
+                                      .map(
+                                          (r) =>
+                                              `${r.mode} : ${r.minInstalments}–${r.maxInstalments} éch.`
+                                      )
+                                      .join(' · ')
+                                : f.maxYears
+                                ? `Durée max : ${f.maxYears} ans`
+                                : f.maxMonths
+                                ? `Durée max : ${f.maxMonths} mois`
+                                : '';
+                        return (
+                            <button
+                                key={f.rangeId}
+                                type="button"
+                                className={`pfo-formula-choice${isSelected ? ' selected' : ''}`}
+                                onClick={() => handleSelectFormula(f)}
+                            >
+                                <strong style={{ color: 'var(--fos-navy)', fontSize: 13.5 }}>
+                                    {f.label || `Formule #${f.rangeId}`}
+                                </strong>
+                                <span
+                                    style={{
+                                        color: 'var(--fos-pink)',
+                                        fontWeight: 700,
+                                        fontSize: 13,
+                                    }}
+                                >
+                                    {formatDh(f.minAmount)} — {formatDh(f.maxAmount)}
+                                </span>
+                                {repSummary && (
+                                    <span style={{ color: 'var(--muted)', fontSize: 12 }}>
+                                        {repSummary}
+                                    </span>
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    };
+
     const renderAmountControls = () => {
         if (!formula) return null;
         if (calcMode === 'FIXED') {
             return (
-                <div className="pfo-soft-box">
-                    <div style={{ fontSize: 13, color: 'var(--pfo-muted)', marginBottom: 4 }}>
-                        {isDon
-                            ? 'Montant forfaitaire du Don (attribué selon votre échelle)'
-                            : 'Montant fixe du Prêt'}
+                <>
+                    {renderFormulaSelector()}
+                    <div className="pfo-soft-block">
+                        <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 4 }}>
+                            {isDon
+                                ? 'Montant forfaitaire du Don (attribué selon votre échelle)'
+                                : 'Montant fixe du Prêt'}
+                        </div>
+                        <div
+                            style={{
+                                fontSize: 26,
+                                fontWeight: 700,
+                                color: 'var(--fos-pink)',
+                                fontVariantNumeric: 'tabular-nums',
+                            }}
+                        >
+                            {formatDh(formula.minAmount)}
+                        </div>
                     </div>
-                    <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--pfo-pink)' }}>
-                        {formatDh(formula.minAmount)}
-                    </div>
-                </div>
+                </>
             );
         }
         if (calcMode === 'PERCENTAGE') {
-            const estimated = Math.round(((declaredBaseAmount || 0) * Number(formula.percentageRate || 0)) / 100);
+            const estimated = Math.round(
+                ((declaredBaseAmount || 0) * Number(formula.percentageRate || 0)) / 100
+            );
             return (
                 <div className="pfo-form-grid">
                     <div className="pfo-field">
@@ -486,50 +700,83 @@ export const PretDemandeWizardPage: React.FC = () => {
                             min={0}
                             step={50}
                             value={declaredBaseAmount}
-                            onChange={(e) => setDeclaredBaseAmount(Math.max(0, Number(e.target.value) || 0))}
+                            onChange={(e) =>
+                                setDeclaredBaseAmount(Math.max(0, Number(e.target.value) || 0))
+                            }
                         />
                     </div>
-                    <div className="pfo-soft-box">
-                        <div style={{ fontSize: 12.5, color: 'var(--pfo-muted)' }}>
+                    <div className="pfo-soft-block">
+                        <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
                             Prise en charge FOS ({formula.percentageRate} %)
                         </div>
-                        <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--pfo-pink)' }}>
+                        <div
+                            style={{
+                                fontSize: 24,
+                                fontWeight: 700,
+                                color: 'var(--fos-pink)',
+                                marginTop: 4,
+                            }}
+                        >
                             {formatDh(estimated)}
                         </div>
                     </div>
                 </div>
             );
         }
+
         const stepAmt = Math.max(1, Number(formula.stepAmount || 1000));
         return (
-            <div className="pfo-soft-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <strong style={{ color: 'var(--pfo-navy)' }}>Montant souhaité</strong>
-                    <strong style={{ fontSize: 20, color: 'var(--pfo-pink)' }}>{formatDh(requestedAmount)}</strong>
+            <>
+                {renderFormulaSelector()}
+                <div className="pfo-soft-block">
+                    <div className="pfo-spread" style={{ marginBottom: 10 }}>
+                        <strong style={{ color: 'var(--fos-navy)' }}>Montant souhaité</strong>
+                        <strong
+                            style={{
+                                fontSize: 22,
+                                color: 'var(--fos-pink)',
+                                fontVariantNumeric: 'tabular-nums',
+                            }}
+                        >
+                            {formatDh(requestedAmount)}
+                        </strong>
+                    </div>
+                    <input
+                        type="range"
+                        className="pfo-range"
+                        min={formula.minAmount}
+                        max={formula.maxAmount}
+                        step={stepAmt}
+                        value={requestedAmount}
+                        onChange={(e) => setRequestedAmount(Number(e.target.value))}
+                    />
+                    <div
+                        className="pfo-spread"
+                        style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 6 }}
+                    >
+                        <span>Min : {formatDh(formula.minAmount)}</span>
+                        <span>Palier : {formatDh(stepAmt)}</span>
+                        <span>Max : {formatDh(formula.maxAmount)}</span>
+                    </div>
+
+                    {paliers.length > 1 && (
+                        <div className="pfo-paliers" role="group" aria-label="Paliers rapides">
+                            {paliers.map((val) => (
+                                <button
+                                    key={val}
+                                    type="button"
+                                    className={`pfo-palier-pill${
+                                        requestedAmount === val ? ' active' : ''
+                                    }`}
+                                    onClick={() => setRequestedAmount(val)}
+                                >
+                                    {formatDh(val)}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
-                <input
-                    type="range"
-                    style={{ width: '100%' }}
-                    min={formula.minAmount}
-                    max={formula.maxAmount}
-                    step={stepAmt}
-                    value={requestedAmount}
-                    onChange={(e) => setRequestedAmount(Number(e.target.value))}
-                />
-                <div
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontSize: 12.5,
-                        color: 'var(--pfo-muted)',
-                        marginTop: 6,
-                    }}
-                >
-                    <span>Min : {formatDh(formula.minAmount)}</span>
-                    <span>Palier : {formatDh(stepAmt)}</span>
-                    <span>Max : {formatDh(formula.maxAmount)}</span>
-                </div>
-            </div>
+            </>
         );
     };
 
@@ -552,49 +799,33 @@ export const PretDemandeWizardPage: React.FC = () => {
                 : 'Nombre d’échéances bimestrielles (Prime)';
 
         return (
-            <div className="pfo-soft-box">
-                {detail && detail.repaymentOptions.length > 1 && (
+            <div className="pfo-soft-block">
+                {formulaRepayments.length > 1 && (
                     <div style={{ marginBottom: 14 }}>
-                        <label
+                        <div
                             style={{
-                                display: 'block',
                                 fontSize: 12.5,
                                 fontWeight: 700,
-                                color: 'var(--pfo-navy)',
-                                marginBottom: 6,
+                                color: 'var(--fos-navy)',
+                                marginBottom: 8,
                             }}
                         >
                             Mode de prélèvement
-                        </label>
-                        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                            {detail.repaymentOptions.map((opt) => {
+                        </div>
+                        <div className="pfo-actions">
+                            {formulaRepayments.map((opt) => {
                                 const selected = opt.mode === activeRepayment.mode;
                                 return (
                                     <button
-                                        key={`${opt.beneficiaryType}-${opt.mode}`}
+                                        key={`${opt.id}-${opt.mode}`}
                                         type="button"
+                                        className={`pfo-palier-pill${selected ? ' active' : ''}`}
                                         onClick={() => {
                                             setRepaymentMode(opt.mode);
                                             setInstalments(opt.maxInstalments);
                                         }}
-                                        style={{
-                                            padding: '7px 14px',
-                                            borderRadius: 9,
-                                            border: selected
-                                                ? '1.5px solid var(--pfo-navy)'
-                                                : '1px solid #cbd5e1',
-                                            background: selected ? 'var(--pfo-navy)' : '#ffffff',
-                                            color: selected ? '#ffffff' : 'var(--pfo-navy)',
-                                            fontWeight: 600,
-                                            fontSize: 13,
-                                            cursor: 'pointer',
-                                        }}
                                     >
-                                        {opt.mode === 'SALAIRE'
-                                            ? 'Prélèvement sur Salaire'
-                                            : opt.mode === 'PENSION'
-                                            ? 'Prélèvement sur Pension'
-                                            : 'Prélèvement sur Prime'}
+                                        {repaymentModeLabel(opt.mode)}
                                     </button>
                                 );
                             })}
@@ -602,39 +833,35 @@ export const PretDemandeWizardPage: React.FC = () => {
                     </div>
                 )}
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <strong style={{ color: 'var(--pfo-navy)' }}>{titleLabel}</strong>
-                    <strong style={{ fontSize: 20, color: 'var(--pfo-navy)' }}>
+                <div className="pfo-spread" style={{ marginBottom: 10 }}>
+                    <strong style={{ color: 'var(--fos-navy)' }}>{titleLabel}</strong>
+                    <strong
+                        style={{
+                            fontSize: 20,
+                            color: 'var(--fos-navy)',
+                            fontVariantNumeric: 'tabular-nums',
+                        }}
+                    >
                         {instalments} {unitLabel}
                     </strong>
                 </div>
 
                 {isFixedInst ? (
-                    <div
-                        style={{
-                            padding: '10px 14px',
-                            borderRadius: 10,
-                            background: '#f8fafc',
-                            border: '1px solid #e2e8f0',
-                            fontSize: 13,
-                            color: 'var(--pfo-navy)',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                            gap: 8,
-                        }}
-                    >
-                        <span>
-                            Nombre d’échéances fixe imposé : <strong>{activeRepayment.minInstalments} {unitLabel}</strong>
-                        </span>
-                        <span style={{ color: 'var(--pfo-muted)', fontSize: 12.5 }}>Mode : {modeLabel}</span>
+                    <div className="pfo-note">
+                        <PretIcon name="info" size={16} />
+                        <div>
+                            Nombre d’échéances fixe :{' '}
+                            <strong>
+                                {activeRepayment.minInstalments} {unitLabel}
+                            </strong>{' '}
+                            · Mode : {modeLabel}
+                        </div>
                     </div>
                 ) : (
                     <>
                         <input
                             type="range"
-                            style={{ width: '100%' }}
+                            className="pfo-range"
                             min={activeRepayment.minInstalments}
                             max={activeRepayment.maxInstalments}
                             step={1}
@@ -642,13 +869,8 @@ export const PretDemandeWizardPage: React.FC = () => {
                             onChange={(e) => setInstalments(Number(e.target.value))}
                         />
                         <div
-                            style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                fontSize: 12.5,
-                                color: 'var(--pfo-muted)',
-                                marginTop: 6,
-                            }}
+                            className="pfo-spread"
+                            style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 6 }}
                         >
                             <span>Min : {activeRepayment.minInstalments}</span>
                             <span>Mode : {modeLabel}</span>
@@ -658,9 +880,87 @@ export const PretDemandeWizardPage: React.FC = () => {
                 )}
 
                 {simulation && (
-                    <div style={{ marginTop: 12, fontSize: 13.5, color: 'var(--pfo-navy)' }}>
-                        Échéance estimée : <strong>{formatDh(simulation.instalmentAmount)}</strong> · Net à virer :{' '}
-                        <strong style={{ color: 'var(--pfo-success)' }}>{formatDh(simulation.netDisbursed)}</strong>
+                    <div className="pfo-stack" style={{ gap: 10, marginTop: 14 }}>
+                        <div style={{ fontSize: 13.5, color: 'var(--fos-navy)' }}>
+                            Échéance estimée :{' '}
+                            <strong>{formatDh(simulation.instalmentAmount)}</strong> · Net à virer :{' '}
+                            <strong style={{ color: 'var(--success)' }}>
+                                {formatDh(simulation.netDisbursed)}
+                            </strong>
+                            {simulation.firstDueDate && (
+                                <span style={{ color: 'var(--muted)', marginLeft: 8 }}>
+                                    · 1ère échéance :{' '}
+                                    <strong>{formatDateFr(simulation.firstDueDate)}</strong>
+                                </span>
+                            )}
+                        </div>
+
+                        {simulation.maxInstalmentsByRetirement != null &&
+                            simulation.maxInstalmentsByRetirement <=
+                                activeRepayment.maxInstalments && (
+                                <div className="pfo-note">
+                                    <PretIcon name="info" size={16} />
+                                    <div>
+                                        Plafond ajusté selon votre date de retraite : maximum{' '}
+                                        <strong>{simulation.maxInstalmentsByRetirement}</strong>{' '}
+                                        échéance(s) sur prime (la dernière prime précédant la date
+                                        de retraite n’est pas comptabilisée).
+                                    </div>
+                                </div>
+                            )}
+
+                        {simulation.qcApplicable && (
+                            <div
+                                className={`pfo-note ${
+                                    simulation.qcCompliant === false ? 'danger' : 'success'
+                                }`}
+                            >
+                                <PretIcon
+                                    name={simulation.qcCompliant === false ? 'alert' : 'check'}
+                                    size={17}
+                                />
+                                <div>
+                                    <strong>
+                                        {simulation.qcCompliant === false
+                                            ? 'Quotité cessible insuffisante pour cette échéance'
+                                            : 'Quotité cessible conforme'}
+                                    </strong>
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            flexWrap: 'wrap',
+                                            gap: 14,
+                                            fontSize: 12.5,
+                                            marginTop: 4,
+                                        }}
+                                    >
+                                        {simulation.currentQc != null && (
+                                            <span>
+                                                QC actuelle :{' '}
+                                                <strong>{formatDh(simulation.currentQc)}</strong>
+                                            </span>
+                                        )}
+                                        {simulation.qcAfterInstalment != null && (
+                                            <span>
+                                                QC restante :{' '}
+                                                <strong>
+                                                    {formatDh(simulation.qcAfterInstalment)}
+                                                </strong>
+                                            </span>
+                                        )}
+                                        {simulation.qcThreshold != null && (
+                                            <span>
+                                                Seuil requis :{' '}
+                                                <strong>&gt; {formatDh(simulation.qcThreshold)}</strong>
+                                            </span>
+                                        )}
+                                    </div>
+                                    {simulation.qcCompliant === false && simulation.qcMessage && (
+                                        <p>{simulation.qcMessage}</p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>
@@ -675,32 +975,29 @@ export const PretDemandeWizardPage: React.FC = () => {
         switch (st) {
             case 'RIB_VALIDATION':
                 return (
-                    <div className="pfo-field" style={{ maxWidth: 320 }}>
-                        <label>RIB bancaire (24 chiffres)</label>
-                        <input
-                            value={prof.rib || 'Non renseigné'}
-                            readOnly
-                            style={{ fontFamily: 'monospace', letterSpacing: '0.04em' }}
-                        />
+                    <div className="pfo-stack" style={{ gap: 14 }}>
+                        <div className="pfo-field" style={{ maxWidth: 380 }}>
+                            <label>RIB bancaire enregistré (24 chiffres)</label>
+                            <input
+                                value={prof.rib || 'Non renseigné'}
+                                readOnly
+                                style={{ fontFamily: 'monospace', letterSpacing: '0.04em' }}
+                            />
+                            <small>
+                                Le virement sera effectué exclusivement sur le RIB vérifié dans
+                                votre fiche adhérent.
+                            </small>
+                        </div>
                     </div>
                 );
 
             case 'CONTACT_VALIDATION':
                 return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+                    <div className="pfo-stack" style={{ gap: 22 }}>
                         <div>
-                            <div
-                                style={{
-                                    fontSize: 12.5,
-                                    fontWeight: 700,
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.04em',
-                                    color: 'var(--pfo-navy)',
-                                    marginBottom: 12,
-                                }}
-                            >
+                            <h3 style={{ marginBottom: 12, color: 'var(--fos-navy)' }}>
                                 Informations personnelles
-                            </div>
+                            </h3>
                             <div className="pfo-form-grid">
                                 <div className="pfo-field">
                                     <label>Nom complet</label>
@@ -722,18 +1019,9 @@ export const PretDemandeWizardPage: React.FC = () => {
                         </div>
 
                         <div>
-                            <div
-                                style={{
-                                    fontSize: 12.5,
-                                    fontWeight: 700,
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.04em',
-                                    color: 'var(--pfo-navy)',
-                                    marginBottom: 12,
-                                }}
-                            >
+                            <h3 style={{ marginBottom: 12, color: 'var(--fos-navy)' }}>
                                 Informations professionnelles
-                            </div>
+                            </h3>
                             <div className="pfo-form-grid">
                                 <div className="pfo-field">
                                     <label>Matricule (PPR)</label>
@@ -755,39 +1043,107 @@ export const PretDemandeWizardPage: React.FC = () => {
                     </div>
                 );
 
-            case 'NOTARY_VALIDATION':
+            case 'NOTARY_VALIDATION': {
+                const notaryPhase = (detail.notaryRibPhase || 'CREATION').toUpperCase();
+                if (notaryPhase === 'COMPLEMENT') {
+                    return (
+                        <div className="pfo-note">
+                            <PretIcon name="info" size={18} />
+                            <div>
+                                <strong>Dépôt des pièces notariées en phase de complément</strong>
+                                <p>
+                                    Pour cette prestation, vous n’avez pas à saisir le RIB du
+                                    notaire. Les documents physiques (RIB du notaire et engagement)
+                                    seront transmis lors de la phase de complément du dossier, et le
+                                    RIB sera saisi exclusivement par le gestionnaire métier.
+                                </p>
+                            </div>
+                        </div>
+                    );
+                }
                 return (
-                    <div className="pfo-form-grid">
+                    <div className="pfo-stack" style={{ gap: 18 }}>
                         <div className="pfo-field">
-                            <label>Nom du notaire *</label>
-                            <input value={notarySurname} onChange={(e) => setNotarySurname(e.target.value)} />
+                            <label>
+                                Scan du RIB du notaire ou de l’engagement notarié (PDF / JPG / PNG)
+                                *
+                            </label>
+                            <label className="pfo-upload-zone">
+                                <PretIcon name="upload" size={22} />
+                                <strong style={{ fontSize: 13.5 }}>
+                                    {uploadingNotaryDoc
+                                        ? 'Téléversement en cours…'
+                                        : notaryDocFile
+                                        ? `Remplacer : ${notaryDocFile.originalName}`
+                                        : 'Cliquez pour sélectionner le document notarié'}
+                                </strong>
+                                <small style={{ color: 'var(--muted)' }}>
+                                    Formats acceptés : PDF, JPG, PNG
+                                </small>
+                                <input
+                                    type="file"
+                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    style={{ display: 'none' }}
+                                    disabled={uploadingNotaryDoc}
+                                    onChange={async (e) => {
+                                        const file = e.target.files?.[0] || null;
+                                        if (!file) return;
+                                        setStepError(null);
+                                        setUploadingNotaryDoc(true);
+                                        try {
+                                            const uploaded = await pretFrontApi.uploadFile(file);
+                                            setNotaryDocFile(uploaded);
+                                        } catch (err) {
+                                            setStepError(extractFrontPretError(err));
+                                        } finally {
+                                            setUploadingNotaryDoc(false);
+                                        }
+                                    }}
+                                />
+                            </label>
+                            {notaryDocFile && (
+                                <div className="pfo-note success">
+                                    <PretIcon name="check" size={16} />
+                                    <div>
+                                        Fichier joint : <strong>{notaryDocFile.originalName}</strong>
+                                    </div>
+                                </div>
+                            )}
                         </div>
-                        <div className="pfo-field">
-                            <label>Prénom du notaire</label>
-                            <input value={notaryGivenName} onChange={(e) => setNotaryGivenName(e.target.value)} />
-                        </div>
-                        <div className="pfo-field">
-                            <label>RIB du notaire (24 chiffres) *</label>
-                            <input
-                                maxLength={24}
-                                value={notaryRib}
-                                onChange={(e) => setNotaryRib(e.target.value.replace(/[^0-9]/g, ''))}
-                            />
-                        </div>
-                        <div className="pfo-field">
-                            <label>Téléphone du notaire</label>
-                            <input value={notaryPhone} onChange={(e) => setNotaryPhone(e.target.value)} />
-                        </div>
-                        <div className="pfo-field">
-                            <label>E-mail du notaire</label>
-                            <input type="email" value={notaryEmail} onChange={(e) => setNotaryEmail(e.target.value)} />
-                        </div>
-                        <div className="pfo-field">
-                            <label>Adresse du cabinet</label>
-                            <input value={notaryAddress} onChange={(e) => setNotaryAddress(e.target.value)} />
+
+                        <div className="pfo-form-grid">
+                            <div className="pfo-field">
+                                <label>Nom du notaire (optionnel)</label>
+                                <input
+                                    value={notarySurname}
+                                    onChange={(e) => setNotarySurname(e.target.value)}
+                                />
+                            </div>
+                            <div className="pfo-field">
+                                <label>Prénom du notaire (optionnel)</label>
+                                <input
+                                    value={notaryGivenName}
+                                    onChange={(e) => setNotaryGivenName(e.target.value)}
+                                />
+                            </div>
+                            <div className="pfo-field">
+                                <label>Téléphone du notaire (optionnel)</label>
+                                <input
+                                    value={notaryPhone}
+                                    onChange={(e) => setNotaryPhone(e.target.value)}
+                                />
+                            </div>
+                            <div className="pfo-field">
+                                <label>Adresse du cabinet (optionnel)</label>
+                                <input
+                                    value={notaryAddress}
+                                    onChange={(e) => setNotaryAddress(e.target.value)}
+                                />
+                            </div>
                         </div>
                     </div>
                 );
+            }
 
             case 'AMOUNT_CHOICE':
                 return renderAmountControls();
@@ -797,7 +1153,7 @@ export const PretDemandeWizardPage: React.FC = () => {
 
             case 'AMOUNT_DURATION':
                 return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                    <div className="pfo-stack" style={{ gap: 18 }}>
                         {renderAmountControls()}
                         {!isDon && renderDurationControls()}
                     </div>
@@ -807,13 +1163,22 @@ export const PretDemandeWizardPage: React.FC = () => {
                 return (
                     <div className="pfo-form-grid">
                         {saisieParams.length === 0 ? (
-                            <div className="pfo-field">
+                            <div className="pfo-field full">
                                 <label>Objet / Précisions (optionnel)</label>
-                                <textarea rows={3} value={purpose} onChange={(e) => setPurpose(e.target.value)} />
+                                <textarea
+                                    rows={3}
+                                    value={purpose}
+                                    onChange={(e) => setPurpose(e.target.value)}
+                                />
                             </div>
                         ) : (
                             saisieParams.map((p) => (
-                                <div key={p.code} className="pfo-field">
+                                <div
+                                    key={p.code}
+                                    className={`pfo-field${
+                                        p.valueType === 'TEXTAREA' ? ' full' : ''
+                                    }`}
+                                >
                                     <label>
                                         {p.label}
                                         {p.unit ? ` (${p.unit})` : ''}
@@ -823,7 +1188,10 @@ export const PretDemandeWizardPage: React.FC = () => {
                                         <select
                                             value={customValues[p.code] || ''}
                                             onChange={(e) =>
-                                                setCustomValues((prev) => ({ ...prev, [p.code]: e.target.value }))
+                                                setCustomValues((prev) => ({
+                                                    ...prev,
+                                                    [p.code]: e.target.value,
+                                                }))
                                             }
                                         >
                                             <option value="">— Sélectionner —</option>
@@ -838,18 +1206,23 @@ export const PretDemandeWizardPage: React.FC = () => {
                                             rows={3}
                                             value={customValues[p.code] || ''}
                                             onChange={(e) =>
-                                                setCustomValues((prev) => ({ ...prev, [p.code]: e.target.value }))
+                                                setCustomValues((prev) => ({
+                                                    ...prev,
+                                                    [p.code]: e.target.value,
+                                                }))
                                             }
                                         />
                                     ) : p.valueType === 'BOOLEAN' ? (
-                                        <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        <label className="pfo-consent-box">
                                             <input
                                                 type="checkbox"
                                                 checked={customValues[p.code] === 'true'}
                                                 onChange={(e) =>
                                                     setCustomValues((prev) => ({
                                                         ...prev,
-                                                        [p.code]: e.target.checked ? 'true' : 'false',
+                                                        [p.code]: e.target.checked
+                                                            ? 'true'
+                                                            : 'false',
                                                     }))
                                                 }
                                             />
@@ -868,11 +1241,14 @@ export const PretDemandeWizardPage: React.FC = () => {
                                             }
                                             value={customValues[p.code] || ''}
                                             onChange={(e) =>
-                                                setCustomValues((prev) => ({ ...prev, [p.code]: e.target.value }))
+                                                setCustomValues((prev) => ({
+                                                    ...prev,
+                                                    [p.code]: e.target.value,
+                                                }))
                                             }
                                         />
                                     )}
-                                    {p.helpText && <small style={{ color: 'var(--pfo-muted)' }}>{p.helpText}</small>}
+                                    {p.helpText && <small>{p.helpText}</small>}
                                 </div>
                             ))
                         )}
@@ -881,31 +1257,36 @@ export const PretDemandeWizardPage: React.FC = () => {
 
             case 'DOCUMENT_UPLOAD':
                 return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <div className="pfo-stack" style={{ gap: 14 }}>
                         {phase1Docs.length === 0 ? (
-                            <div className="pfo-alert info">Aucune pièce justificative requise à cette étape.</div>
+                            <div className="pfo-note">
+                                <PretIcon name="info" size={17} />
+                                <div>Aucune pièce justificative requise à cette étape.</div>
+                            </div>
                         ) : (
                             phase1Docs.map((doc) => {
                                 const uploaded = uploadedDocs[doc.id];
                                 const isUploading = uploadingDocId === doc.id;
                                 return (
-                                    <div key={doc.id} className="pfo-soft-box">
-                                        <div
-                                            style={{
-                                                display: 'flex',
-                                                justifyContent: 'space-between',
-                                                gap: 12,
-                                                flexWrap: 'wrap',
-                                            }}
-                                        >
+                                    <div key={doc.id} className="pfo-soft-block">
+                                        <div className="pfo-spread" style={{ marginBottom: 10 }}>
                                             <div>
-                                                <strong style={{ color: 'var(--pfo-navy)' }}>{doc.label}</strong>{' '}
-                                                {doc.mandatory && <span className="pfo-badge pink">Obligatoire</span>}
+                                                <strong style={{ color: 'var(--fos-navy)' }}>
+                                                    {doc.label}
+                                                </strong>{' '}
+                                                {doc.mandatory && (
+                                                    <span
+                                                        className="pfo-tag pink"
+                                                        style={{ marginLeft: 6 }}
+                                                    >
+                                                        Obligatoire
+                                                    </span>
+                                                )}
                                                 {doc.description && (
                                                     <div
                                                         style={{
-                                                            fontSize: 13,
-                                                            color: 'var(--pfo-muted)',
+                                                            fontSize: 12.5,
+                                                            color: 'var(--muted)',
                                                             marginTop: 4,
                                                         }}
                                                     >
@@ -915,55 +1296,64 @@ export const PretDemandeWizardPage: React.FC = () => {
                                                 <div
                                                     style={{
                                                         fontSize: 12,
-                                                        color: 'var(--pfo-muted)',
-                                                        marginTop: 4,
+                                                        color: 'var(--muted)',
+                                                        marginTop: 3,
                                                     }}
                                                 >
-                                                    Formats acceptés : {(doc.extensions || 'pdf').toUpperCase()} · Max{' '}
-                                                    {Math.round((doc.maxSizeBytes || 10485760) / (1024 * 1024))} Mo
+                                                    Formats acceptés :{' '}
+                                                    {(doc.extensions || 'PDF').toUpperCase()} · Max{' '}
+                                                    {Math.round(
+                                                        (doc.maxSizeBytes || 10485760) /
+                                                            (1024 * 1024)
+                                                    )}{' '}
+                                                    Mo
                                                 </div>
                                             </div>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                                <label className="pfo-btn small navy" style={{ margin: 0 }}>
-                                                    <i className="bi bi-upload" />{' '}
+
+                                            <label className="pfo-btn navy small" style={{ margin: 0 }}>
+                                                <PretIcon name="upload" size={14} />
+                                                <span>
                                                     {isUploading
                                                         ? 'Envoi…'
                                                         : uploaded
-                                                        ? 'Remplacer le fichier'
+                                                        ? 'Remplacer'
                                                         : 'Choisir un fichier'}
-                                                    <input
-                                                        type="file"
-                                                        style={{ display: 'none' }}
-                                                        disabled={isUploading}
-                                                        accept={
-                                                            doc.extensions
-                                                                ? doc.extensions
-                                                                      .split(',')
-                                                                      .map((e) => `.${e.trim()}`)
-                                                                      .join(',')
-                                                                : '.pdf'
-                                                        }
-                                                        onChange={(e) =>
-                                                            handleUpload(
-                                                                doc.id,
-                                                                e.target.files?.[0] || null,
-                                                                doc.extensions,
-                                                                doc.maxSizeBytes
-                                                            )
-                                                        }
-                                                    />
-                                                </label>
-                                            </div>
+                                                </span>
+                                                <input
+                                                    type="file"
+                                                    style={{ display: 'none' }}
+                                                    disabled={isUploading}
+                                                    accept={
+                                                        doc.extensions
+                                                            ? doc.extensions
+                                                                  .split(',')
+                                                                  .map((e) => `.${e.trim()}`)
+                                                                  .join(',')
+                                                            : '.pdf'
+                                                    }
+                                                    onChange={(e) =>
+                                                        handleUpload(
+                                                            doc.id,
+                                                            e.target.files?.[0] || null,
+                                                            doc.extensions,
+                                                            doc.maxSizeBytes
+                                                        )
+                                                    }
+                                                />
+                                            </label>
                                         </div>
+
                                         {uploaded && (
-                                            <div
-                                                className="pfo-alert success"
-                                                style={{ marginTop: 10, padding: '8px 12px' }}
-                                            >
-                                                <i className="bi bi-check-circle-fill me-2" />
-                                                <strong>{uploaded.originalName}</strong> (
-                                                {Math.max(1, Math.round(uploaded.sizeBytes / 1024))} Ko) téléversé avec
-                                                succès.
+                                            <div className="pfo-note success">
+                                                <PretIcon name="check" size={16} />
+                                                <div>
+                                                    <strong>{uploaded.originalName}</strong> (
+                                                    {Math.max(
+                                                        1,
+                                                        Math.round(uploaded.sizeBytes / 1024)
+                                                    )}{' '}
+                                                    Ko) téléversé avec succès.
+                                                </div>
                                             </div>
                                         )}
                                     </div>
@@ -972,13 +1362,19 @@ export const PretDemandeWizardPage: React.FC = () => {
                         )}
 
                         {phase2Docs.length > 0 && (
-                            <div className="pfo-alert info">
-                                <strong>Pièces à déposer ultérieurement (Phase 2 — après accord préliminaire) :</strong>
-                                <ul style={{ margin: '6px 0 0', paddingInlineStart: 18 }}>
-                                    {phase2Docs.map((d) => (
-                                        <li key={d.id}>{d.label}</li>
-                                    ))}
-                                </ul>
+                            <div className="pfo-note">
+                                <PretIcon name="info" size={18} />
+                                <div>
+                                    <strong>
+                                        Pièces à déposer ultérieurement (Phase 2 — après accord
+                                        préliminaire) :
+                                    </strong>
+                                    <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                                        {phase2Docs.map((d) => (
+                                            <li key={d.id}>{d.label}</li>
+                                        ))}
+                                    </ul>
+                                </div>
                             </div>
                         )}
                     </div>
@@ -986,49 +1382,68 @@ export const PretDemandeWizardPage: React.FC = () => {
 
             case 'SUMMARY_AMORTIZATION':
                 return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    <div className="pfo-stack" style={{ gap: 18 }}>
                         {simLoading ? (
-                            <div style={{ textAlign: 'center', padding: 20 }}>Calcul en cours…</div>
+                            <div className="pfo-loading" style={{ padding: 28 }}>
+                                <div className="pfo-spinner" />
+                                <span>Calcul du récapitulatif en cours…</span>
+                            </div>
                         ) : simulation ? (
                             <>
-                                <div className="pfo-kpis">
-                                    <div className="pfo-kpi">
-                                        <small>{isDon ? 'Montant du Don' : 'Montant demandé'}</small>
-                                        <strong style={{ color: 'var(--pfo-pink)' }}>
+                                <div className="pfo-metrics" style={{ marginBottom: 0 }}>
+                                    <div className="pfo-metric">
+                                        <div className="pfo-metric-label">
+                                            <span>{isDon ? 'Montant du Don' : 'Montant demandé'}</span>
+                                        </div>
+                                        <strong style={{ color: 'var(--fos-pink)', fontSize: 22 }}>
                                             {formatDh(simulation.grantedAmount)}
                                         </strong>
                                     </div>
                                     {!isDon && (
-                                        <div className="pfo-kpi">
-                                            <small>
-                                                {simulation.frequency === 'MONTHLY'
-                                                    ? 'Mensualité estimée'
-                                                    : 'Échéance bimestrielle'}
-                                            </small>
-                                            <strong>
-                                                {formatDh(simulation.instalmentAmount)} × {simulation.instalments}
+                                        <div className="pfo-metric">
+                                            <div className="pfo-metric-label">
+                                                <span>
+                                                    {simulation.frequency === 'MONTHLY'
+                                                        ? 'Mensualité'
+                                                        : 'Échéance bimestrielle'}
+                                                </span>
+                                            </div>
+                                            <strong style={{ fontSize: 22 }}>
+                                                {formatDh(simulation.instalmentAmount)}
                                             </strong>
+                                            <small>× {simulation.instalments} échéances</small>
                                         </div>
                                     )}
-                                    <div className="pfo-kpi">
-                                        <small>Frais &amp; Assurance estimés</small>
-                                        <strong>{formatDh(simulation.totalCharges)}</strong>
+                                    <div className="pfo-metric">
+                                        <div className="pfo-metric-label">
+                                            <span>Frais &amp; Assurance</span>
+                                        </div>
+                                        <strong style={{ fontSize: 22 }}>
+                                            {formatDh(simulation.totalCharges)}
+                                        </strong>
                                     </div>
-                                    <div className="pfo-kpi">
-                                        <small>Montant net à virer</small>
-                                        <strong style={{ color: 'var(--pfo-success)' }}>
+                                    <div className="pfo-metric">
+                                        <div className="pfo-metric-label">
+                                            <span>Montant net à virer</span>
+                                        </div>
+                                        <strong style={{ color: 'var(--success)', fontSize: 22 }}>
                                             {formatDh(simulation.netDisbursed)}
                                         </strong>
                                     </div>
                                 </div>
 
                                 {!isDon && simulation.schedule.length > 0 && (
-                                    <div>
-                                        <h5 style={{ color: 'var(--pfo-navy)', fontSize: 15, marginBottom: 8 }}>
-                                            Tableau d’amortissement prévisionnel ({simulation.schedule.length}{' '}
-                                            échéances)
-                                        </h5>
-                                        <div className="pfo-table-wrap" style={{ maxHeight: 300, overflowY: 'auto' }}>
+                                    <div className="pfo-tablebox">
+                                        <div className="pfo-table-heading">
+                                            <h2>
+                                                Tableau d’amortissement prévisionnel (
+                                                {simulation.schedule.length} échéances)
+                                            </h2>
+                                        </div>
+                                        <div
+                                            className="pfo-table-scroll"
+                                            style={{ maxHeight: 320, overflowY: 'auto' }}
+                                        >
                                             <table className="pfo-table">
                                                 <thead>
                                                     <tr>
@@ -1043,14 +1458,20 @@ export const PretDemandeWizardPage: React.FC = () => {
                                                 <tbody>
                                                     {simulation.schedule.map((l) => (
                                                         <tr key={l.number}>
-                                                            <td>{l.number}</td>
-                                                            <td>{l.dueDate}</td>
-                                                            <td>
+                                                            <td>#{l.number}</td>
+                                                            <td>{formatDateFr(l.dueDate)}</td>
+                                                            <td className="pfo-amount">
                                                                 <strong>{formatDh(l.amount)}</strong>
                                                             </td>
-                                                            <td>{formatDh(l.principal)}</td>
-                                                            <td>{formatDh(l.interest)}</td>
-                                                            <td>{formatDh(l.remainingBalance)}</td>
+                                                            <td className="pfo-amount">
+                                                                {formatDh(l.principal)}
+                                                            </td>
+                                                            <td className="pfo-amount">
+                                                                {formatDh(l.interest)}
+                                                            </td>
+                                                            <td className="pfo-amount">
+                                                                {formatDh(l.remainingBalance)}
+                                                            </td>
                                                         </tr>
                                                     ))}
                                                 </tbody>
@@ -1071,131 +1492,168 @@ export const PretDemandeWizardPage: React.FC = () => {
                             <input
                                 type="checkbox"
                                 checked={checked}
-                                onChange={(e) => setConsents((prev) => ({ ...prev, [st]: e.target.checked }))}
+                                onChange={(e) =>
+                                    setConsents((prev) => ({ ...prev, [st]: e.target.checked }))
+                                }
                             />
-                            <div style={{ fontSize: 14, lineHeight: 1.6 }}>{step.consentText || step.label}</div>
+                            <div>{step.consentText || step.label}</div>
                         </label>
                     );
                 }
-                return <div className="pfo-alert info">{step.description || step.label}</div>;
+                return (
+                    <div className="pfo-note">
+                        <PretIcon name="info" size={18} />
+                        <div>{step.description || step.label}</div>
+                    </div>
+                );
         }
     };
 
-    return (
-        <PretFrontShell
-            title={detail ? detail.prestation.label : 'Nouvelle demande'}
-            subtitle={
-                detail
-                    ? `${detail.prestation.campaignTitle} · Étape ${stepIdx + 1} sur ${steps.length}`
-                    : undefined
-            }
-            backTo="/pret"
-            backLabel="Annuler"
-        >
-            {loading ? (
-                <div className="pfo-card" style={{ textAlign: 'center', padding: 40 }}>
-                    <div className="spinner-border text-primary mx-auto mb-2" role="status" />
-                    <div>Chargement du parcours de demande…</div>
+    if (loading) {
+        return (
+            <div className="pfo-loading" role="status">
+                <div className="pfo-spinner" />
+                <span>Chargement du parcours de demande…</span>
+            </div>
+        );
+    }
+
+    if (loadError || !detail) {
+        return (
+            <div className="pfo-panel">
+                <div className="pfo-empty">
+                    <PretIcon name="alert" size={34} />
+                    <h3>Prestation introuvable</h3>
+                    <p>{loadError || 'Cette prestation n’est pas disponible.'}</p>
+                    <Link to="/pret/prestations" className="pfo-btn secondary">
+                        Retour aux prestations
+                    </Link>
                 </div>
-            ) : loadError || !detail ? (
-                <div className="pfo-alert danger">{loadError || 'Prestation introuvable.'}</div>
-            ) : !detail.eligibility.eligible ? (
-                <div className="pfo-card">
-                    <div className="pfo-alert danger">
+            </div>
+        );
+    }
+
+    if (!detail.eligibility.eligible) {
+        return (
+            <div className="pfo-panel">
+                <div className="pfo-note danger" style={{ marginBottom: 18 }}>
+                    <PretIcon name="alert" size={18} />
+                    <div>
                         <strong>Vous n’êtes pas éligible à cette prestation :</strong>
-                        <ul style={{ margin: '6px 0 0', paddingInlineStart: 18 }}>
+                        <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
                             {detail.eligibility.blockingMessages.map((m, i) => (
                                 <li key={i}>{m}</li>
                             ))}
                         </ul>
                     </div>
-                    <div>
-                        <button type="button" className="pfo-btn secondary" onClick={() => navigate('/pret')}>
-                            Retour au catalogue
-                        </button>
-                    </div>
                 </div>
-            ) : (
-                <>
-                    <div className="pfo-stepper">
-                        {steps.map((st, idx) => (
-                            <button
-                                key={st.id}
-                                type="button"
-                                className={`pfo-step-pill${
-                                    idx === stepIdx ? ' active' : idx < stepIdx ? ' done' : ''
-                                }`}
-                                onClick={() => {
-                                    if (idx <= stepIdx) {
-                                        setStepError(null);
-                                        setStepIdx(idx);
-                                    }
-                                }}
-                            >
-                                <span className="pfo-step-num">{idx < stepIdx ? '✓' : idx + 1}</span>
-                                <span>{st.label}</span>
-                            </button>
-                        ))}
+                <Link to="/pret/prestations" className="pfo-btn secondary">
+                    Retour aux prestations
+                </Link>
+            </div>
+        );
+    }
+
+    return (
+        <div>
+            <div className="pfo-heading">
+                <div>
+                    <h1>{detail.prestation.label}</h1>
+                    <p>
+                        {detail.prestation.campaignTitle} · Étape {stepIdx + 1} sur {steps.length}
+                    </p>
+                </div>
+                <Link to={`/pret/prestations/${detail.prestation.versionId}`} className="pfo-btn secondary small">
+                    <PretIcon name="arrowLeft" size={14} />
+                    <span>Fiche prestation</span>
+                </Link>
+            </div>
+
+            {/* Parametric Stepper */}
+            <div className="pfo-stepper" role="tablist" aria-label="Étapes de la demande">
+                {steps.map((st, idx) => {
+                    const isActive = idx === stepIdx;
+                    const isDone = idx < stepIdx;
+                    return (
+                        <button
+                            key={st.id}
+                            type="button"
+                            className={`pfo-step-btn${isActive ? ' active' : isDone ? ' done' : ''}`}
+                            onClick={() => {
+                                if (idx <= stepIdx) {
+                                    setStepError(null);
+                                    setStepIdx(idx);
+                                }
+                            }}
+                        >
+                            <span className="step-idx">
+                                {isDone ? <PretIcon name="check" size={13} /> : idx + 1}
+                            </span>
+                            <span>{st.label}</span>
+                        </button>
+                    );
+                })}
+            </div>
+
+            {currentStep && (
+                <div className="pfo-panel">
+                    <div className="pfo-panel-head" style={{ marginBottom: 14 }}>
+                        <div>
+                            <h2>
+                                {stepIdx + 1}. {currentStep.label}
+                            </h2>
+                            {currentStep.description && (
+                                <p style={{ fontSize: 13.5, marginTop: 4 }}>
+                                    {currentStep.description}
+                                </p>
+                            )}
+                        </div>
                     </div>
 
-                    {currentStep && (
-                        <div className="pfo-card">
-                            <div>
-                                <h3 style={{ margin: '0 0 4px', color: 'var(--pfo-navy)', fontSize: 19 }}>
-                                    {stepIdx + 1}. {currentStep.label}
-                                </h3>
-                                {currentStep.description && (
-                                    <p style={{ margin: 0, fontSize: 13.5, color: 'var(--pfo-muted)' }}>
-                                        {currentStep.description}
-                                    </p>
-                                )}
-                            </div>
-
-                            {stepError && <div className="pfo-alert danger">{stepError}</div>}
-
-                            {renderStepBody(currentStep)}
-
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    marginTop: 12,
-                                    paddingTop: 14,
-                                    borderTop: '1px solid var(--pfo-line)',
-                                }}
-                            >
-                                <button
-                                    type="button"
-                                    className="pfo-btn secondary"
-                                    disabled={stepIdx === 0 || submitting}
-                                    onClick={() => {
-                                        setStepError(null);
-                                        setStepIdx((i) => Math.max(0, i - 1));
-                                    }}
-                                >
-                                    <i className="bi bi-arrow-left" /> Précédent
-                                </button>
-
-                                {stepIdx < steps.length - 1 ? (
-                                    <button type="button" className="pfo-btn navy" onClick={handleNext}>
-                                        Suivant <i className="bi bi-arrow-right" />
-                                    </button>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        className="pfo-btn"
-                                        disabled={submitting}
-                                        onClick={handleSubmit}
-                                    >
-                                        <i className="bi bi-send-check" />{' '}
-                                        {submitting ? 'Envoi en cours…' : 'Soumettre ma demande'}
-                                    </button>
-                                )}
-                            </div>
+                    {stepError && (
+                        <div className="pfo-note danger" style={{ marginBottom: 16 }} role="alert">
+                            <PretIcon name="alert" size={18} />
+                            <div>{stepError}</div>
                         </div>
                     )}
-                </>
+
+                    {renderStepBody(currentStep)}
+
+                    <div className="pfo-form-actions">
+                        <button
+                            type="button"
+                            className="pfo-btn secondary"
+                            disabled={stepIdx === 0 || submitting}
+                            onClick={() => {
+                                setStepError(null);
+                                setStepIdx((i) => Math.max(0, i - 1));
+                            }}
+                        >
+                            <PretIcon name="arrowLeft" size={15} />
+                            <span>Précédent</span>
+                        </button>
+
+                        {stepIdx < steps.length - 1 ? (
+                            <button type="button" className="pfo-btn navy" onClick={handleNext}>
+                                <span>Suivant</span>
+                                <PretIcon name="arrow" size={15} />
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                className="pfo-btn"
+                                disabled={submitting}
+                                onClick={handleSubmit}
+                            >
+                                <PretIcon name="check" size={16} />
+                                <span>
+                                    {submitting ? 'Envoi en cours…' : 'Soumettre ma demande'}
+                                </span>
+                            </button>
+                        )}
+                    </div>
+                </div>
             )}
-        </PretFrontShell>
+        </div>
     );
 };
