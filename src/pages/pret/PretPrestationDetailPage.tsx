@@ -103,6 +103,7 @@ export const PretPrestationDetailPage: React.FC = () => {
 
     const { prestation, memberProfile, resolvedFormula, eligibility } = detail;
     const isClosed = (prestation.versionStatus || '').toUpperCase() === 'CLOTUREE';
+    const hasActiveRequest = Boolean(prestation.activeRequestId);
     const formulas =
         detail.matchingFormulas && detail.matchingFormulas.length > 0
             ? detail.matchingFormulas
@@ -111,7 +112,7 @@ export const PretPrestationDetailPage: React.FC = () => {
             : [];
     const isDon = (resolvedFormula?.benefitKind || prestation.nature) === 'DON';
     const eligible = Boolean(eligibility?.eligible);
-    const canApply = eligible && !isClosed;
+    const canApply = eligible && !isClosed && !hasActiveRequest;
 
     const infoParams = (detail.customParameters || []).filter(
         (p) => p.visibleFront && p.category === 'INFO'
@@ -240,8 +241,23 @@ export const PretPrestationDetailPage: React.FC = () => {
                 </div>
             )}
 
-            {/* Ineligibility Banner — shown only inside the prestation page */}
-            {!isClosed && !eligible && (
+            {/* Active Request Info Banner (replaces ineligibility notice when member already has an active demande) */}
+            {!isClosed && hasActiveRequest && (
+                <div className="pfo-note" style={{ marginBottom: 22 }} role="status">
+                    <PretIcon name="info" size={20} />
+                    <div>
+                        <strong>Vous avez déjà une demande en cours pour cette prestation</strong>
+                        <p>
+                            Votre dossier est actuellement en cours de traitement. Vous pouvez
+                            suivre son avancement ci-dessous ou via le bouton « Suivre ma demande
+                            en cours ».
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            {/* Ineligibility Banner — shown only when no active demande exists on this prestation */}
+            {!isClosed && !hasActiveRequest && !eligible && (
                 <div className="pfo-note danger" style={{ marginBottom: 22 }} role="alert">
                     <PretIcon name="alert" size={20} />
                     <div>
@@ -524,7 +540,8 @@ export const PretPrestationDetailPage: React.FC = () => {
                         </div>
                     )}
 
-                    {/* Eligibility Rules Evaluated Live */}
+                    {/* Eligibility Rules Evaluated Live — shown only if no demande en cours on this prestation */}
+                    {!hasActiveRequest && (
                     <div className="pfo-panel">
                         <div className="pfo-panel-head">
                             <h2>Conditions d’éligibilité vérifiées sur votre profil</h2>
@@ -577,6 +594,7 @@ export const PretPrestationDetailPage: React.FC = () => {
                             </div>
                         )}
                     </div>
+                    )}
 
                     {/* Modalités, Charges & Pièces à préparer */}
                     <div className="pfo-panel">

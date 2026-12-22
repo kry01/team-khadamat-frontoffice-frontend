@@ -335,6 +335,7 @@ export interface DemandeScheduleLine {
     principal: number;
     charges: number;
     status: string;
+    remainingBalance?: number;
 }
 
 export interface DemandeContract {

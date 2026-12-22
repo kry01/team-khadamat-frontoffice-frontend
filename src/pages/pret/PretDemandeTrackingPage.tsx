@@ -581,6 +581,7 @@ export const PretDemandeTrackingPage: React.FC = () => {
                                                     <th>Date d’échéance</th>
                                                     <th>Montant</th>
                                                     <th>Capital</th>
+                                                    <th>Capital restant</th>
                                                     <th>Statut</th>
                                                 </tr>
                                             </thead>
@@ -596,6 +597,9 @@ export const PretDemandeTrackingPage: React.FC = () => {
                                                         </td>
                                                         <td className="pfo-amount">
                                                             {formatDh(s.principal)}
+                                                        </td>
+                                                        <td className="pfo-amount">
+                                                            {formatDh(s.remainingBalance)}
                                                         </td>
                                                         <td>
                                                             <span className="pfo-tag neutral">
