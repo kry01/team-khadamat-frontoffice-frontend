@@ -76,12 +76,18 @@ export const pretFrontApi = {
 
     async rescanDocument(
         demandeId: number,
-        requiredDocumentId: number,
+        requiredDocumentId: number | null | undefined,
         file: File,
-        comment?: string
+        comment?: string,
+        demandeDocumentId?: number | null
     ): Promise<MemberDemandeDetail> {
         const form = new FormData();
-        form.append('requiredDocumentId', String(requiredDocumentId));
+        if (requiredDocumentId != null) {
+            form.append('requiredDocumentId', String(requiredDocumentId));
+        }
+        if (demandeDocumentId != null) {
+            form.append('demandeDocumentId', String(demandeDocumentId));
+        }
         form.append('file', file);
         if (comment) form.append('comment', comment);
         const res = await apiClient.post<MemberDemandeDetail>(

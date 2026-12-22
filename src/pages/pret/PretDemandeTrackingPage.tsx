@@ -53,16 +53,21 @@ export const PretDemandeTrackingPage: React.FC = () => {
         loadDetail();
     }, [loadDetail]);
 
-    const handleRescanUpload = async (requiredDocumentId: number, file: File | null) => {
+    const handleRescanUpload = async (
+        demandeDocumentId: number,
+        requiredDocumentId: number | null | undefined,
+        file: File | null
+    ) => {
         if (!file || !detail) return;
-        setUploadingDocId(requiredDocumentId);
+        setUploadingDocId(demandeDocumentId);
         setFeedback(null);
         try {
             const updated = await pretFrontApi.rescanDocument(
                 detail.summary.id,
                 requiredDocumentId,
                 file,
-                'Nouvelle version transmise par l’adhérent'
+                'Nouvelle version transmise par l’adhérent',
+                demandeDocumentId
             );
             setDetail(updated);
             setFeedback({
@@ -443,7 +448,7 @@ export const PretDemandeTrackingPage: React.FC = () => {
                                     const canUploadHere =
                                         needsRescan ||
                                         (needsPhase2 && doc.documentPhase === 'PHASE_2');
-                                    const isUploading = uploadingDocId === doc.requiredDocumentId;
+                                    const isUploading = uploadingDocId === doc.demandeDocumentId;
                                     return (
                                         <div
                                             key={doc.demandeDocumentId}
@@ -517,12 +522,15 @@ export const PretDemandeTrackingPage: React.FC = () => {
                                                         accept="application/pdf,.pdf"
                                                         style={{ display: 'none' }}
                                                         disabled={isUploading}
-                                                        onChange={(e) =>
+                                                        onChange={(e) => {
+                                                            const selected = e.target.files?.[0] || null;
+                                                            e.target.value = '';
                                                             handleRescanUpload(
+                                                                doc.demandeDocumentId,
                                                                 doc.requiredDocumentId,
-                                                                e.target.files?.[0] || null
-                                                            )
-                                                        }
+                                                                selected
+                                                            );
+                                                        }}
                                                     />
                                                 </label>
                                             )}
