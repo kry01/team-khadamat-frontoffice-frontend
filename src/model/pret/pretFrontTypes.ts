@@ -112,6 +112,7 @@ export interface RepaymentOption {
     minGrade?: number | null;
     maxGrade?: number | null;
     amountCap?: number | null;
+    rangeId?: number | null;
 }
 
 export interface ChargeItem {
@@ -126,6 +127,10 @@ export interface ChargeItem {
     description?: string | null;
     descriptionAr?: string | null;
     toConfirm: boolean;
+    conditionField?: string | null;
+    conditionOperator?: string | null;
+    conditionValue?: string | null;
+    conditionValueMax?: string | null;
 }
 
 export interface CustomParamItem {
@@ -188,6 +193,8 @@ export interface CatalogDetail {
     frontSteps: WizardStepItem[];
     allowWithdrawal: boolean;
     withdrawalStatuses: string[];
+    notaryRibPhase?: 'NONE' | 'CREATION' | 'COMPLEMENT' | string;
+    matchingFormulas?: ResolvedFormula[];
 }
 
 export interface AmortizationLine {
@@ -233,6 +240,7 @@ export interface UploadedFileResponse {
 
 export interface SubmitDemandePayload {
     versionId: number;
+    rangeId?: number | null;
     requestedAmount?: number | null;
     declaredBaseAmount?: number | null;
     instalments?: number | null;
@@ -244,6 +252,7 @@ export interface SubmitDemandePayload {
     notaryPhone?: string | null;
     notaryAddress?: string | null;
     notaryRib?: string | null;
+    notaryDocumentFileId?: number | null;
     customParameters: Record<string, string>;
     consents: { consentType: string; accepted: boolean; consentText: string }[];
     uploadedDocuments: { requiredDocumentId: number; fileId: number }[];

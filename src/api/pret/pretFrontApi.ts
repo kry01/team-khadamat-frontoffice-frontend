@@ -40,6 +40,7 @@ export const pretFrontApi = {
 
     async simulate(payload: {
         versionId: number;
+        rangeId?: number | null;
         requestedAmount?: number | null;
         declaredBaseAmount?: number | null;
         instalments?: number | null;

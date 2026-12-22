@@ -23,6 +23,7 @@ export const PretDemandeWizardPage: React.FC = () => {
 
     // Dynamic form state
     const [requestedAmount, setRequestedAmount] = useState<number>(0);
+    const [selectedRangeId, setSelectedRangeId] = useState<number | null>(null);
     const [declaredBaseAmount, setDeclaredBaseAmount] = useState<number>(0);
     const [instalments, setInstalments] = useState<number>(12);
     const [repaymentMode, setRepaymentMode] = useState<string>('PRIME');
@@ -35,6 +36,8 @@ export const PretDemandeWizardPage: React.FC = () => {
     const [notaryPhone, setNotaryPhone] = useState('');
     const [notaryAddress, setNotaryAddress] = useState('');
     const [notaryRib, setNotaryRib] = useState('');
+    const [notaryDocFile, setNotaryDocFile] = useState<UploadedFileResponse | null>(null);
+    const [uploadingNotaryDoc, setUploadingNotaryDoc] = useState(false);
 
     // Custom parameters (code -> value)
     const [customValues, setCustomValues] = useState<Record<string, string>>({});
@@ -78,7 +81,15 @@ export const PretDemandeWizardPage: React.FC = () => {
                         initBase = 2000;
                     }
                 }
-                const firstRep = data.repaymentOptions?.[0];
+                const firstFormula =
+                    (data.matchingFormulas && data.matchingFormulas[0]) || data.resolvedFormula || null;
+                setSelectedRangeId(firstFormula?.rangeId ?? null);
+                const firstRep =
+                    (data.repaymentOptions || []).find(
+                        (o) => firstFormula?.rangeId != null && o.rangeId === firstFormula.rangeId
+                    ) ||
+                    (data.repaymentOptions || []).find((o) => o.rangeId == null) ||
+                    data.repaymentOptions?.[0];
                 let initRepMode = firstRep ? firstRep.mode : 'PRIME';
                 let initInst = firstRep ? firstRep.maxInstalments : 12;
                 const defaults: Record<string, string> = {};
@@ -236,18 +247,53 @@ export const PretDemandeWizardPage: React.FC = () => {
 
     const steps: WizardStepItem[] = detail?.frontSteps || [];
     const currentStep: WizardStepItem | null = steps[stepIdx] || null;
-    const formula = detail?.resolvedFormula || null;
+    const matchingFormulas = useMemo(() => {
+        if (!detail) return [];
+        if (detail.matchingFormulas && detail.matchingFormulas.length > 0) return detail.matchingFormulas;
+        return detail.resolvedFormula ? [detail.resolvedFormula] : [];
+    }, [detail]);
+    const formula = useMemo(() => {
+        if (matchingFormulas.length === 0) return null;
+        return matchingFormulas.find((f) => f.rangeId === selectedRangeId) || matchingFormulas[0];
+    }, [matchingFormulas, selectedRangeId]);
     const isDon = (formula?.benefitKind || detail?.prestation.nature) === 'DON';
     const calcMode = (formula?.calculationMode || 'RANGE').toUpperCase();
 
+    const formulaRepayments = useMemo(() => {
+        if (!detail || isDon) return [];
+        const linked = formula?.rangeId
+            ? detail.repaymentOptions.filter((o) => o.rangeId === formula.rangeId)
+            : [];
+        if (linked.length > 0) return linked;
+        const globals = detail.repaymentOptions.filter((o) => o.rangeId == null);
+        return globals.length > 0 ? globals : detail.repaymentOptions;
+    }, [detail, formula, isDon]);
+
     const activeRepayment = useMemo(() => {
-        if (!detail || isDon) return null;
+        if (formulaRepayments.length === 0) return null;
         return (
-            detail.repaymentOptions.find((o) => o.mode === repaymentMode) ||
-            detail.repaymentOptions[0] ||
+            formulaRepayments.find((o) => o.mode === repaymentMode) ||
+            formulaRepayments[0] ||
             null
         );
-    }, [detail, repaymentMode, isDon]);
+    }, [formulaRepayments, repaymentMode]);
+
+    const handleSelectFormula = (nextFormula: (typeof matchingFormulas)[number]) => {
+        setSelectedRangeId(nextFormula.rangeId);
+        setRequestedAmount(Number(nextFormula.minAmount || 0));
+        if (detail) {
+            const linked = detail.repaymentOptions.filter((o) => o.rangeId === nextFormula.rangeId);
+            const pool =
+                linked.length > 0
+                    ? linked
+                    : detail.repaymentOptions.filter((o) => o.rangeId == null);
+            const chosenRep = pool.find((o) => o.mode === repaymentMode) || pool[0];
+            if (chosenRep) {
+                setRepaymentMode(chosenRep.mode);
+                setInstalments(chosenRep.maxInstalments);
+            }
+        }
+    };
 
     const phase1Docs = useMemo(
         () => (detail?.requiredDocuments || []).filter((d) => d.documentPhase !== 'PHASE_2'),
@@ -268,6 +314,7 @@ export const PretDemandeWizardPage: React.FC = () => {
         try {
             const sim = await pretFrontApi.simulate({
                 versionId: detail.prestation.versionId,
+                rangeId: formula.rangeId ?? null,
                 requestedAmount:
                     calcMode === 'RANGE' ? requestedAmount : calcMode === 'FIXED' ? formula.minAmount : null,
                 declaredBaseAmount: calcMode === 'PERCENTAGE' ? declaredBaseAmount : null,
@@ -341,8 +388,9 @@ export const PretDemandeWizardPage: React.FC = () => {
             }
         }
         if (st === 'NOTARY_VALIDATION' && currentStep.mandatory) {
-            if (!notarySurname.trim() || notaryRib.replace(/\s+/g, '').length !== 24) {
-                return 'Veuillez saisir le nom du notaire et un RIB valide de 24 chiffres.';
+            const notaryPhase = (detail.notaryRibPhase || 'CREATION').toUpperCase();
+            if (notaryPhase !== 'COMPLEMENT' && !notaryDocFile) {
+                return 'Veuillez joindre le scan du RIB du notaire ou de l’engagement notarié.';
             }
         }
         if (st === 'AMOUNT_CHOICE' || st === 'AMOUNT_DURATION') {
@@ -425,6 +473,7 @@ export const PretDemandeWizardPage: React.FC = () => {
 
             const created = await pretFrontApi.submitDemande({
                 versionId: detail.prestation.versionId,
+                rangeId: formula?.rangeId ?? null,
                 requestedAmount:
                     calcMode === 'RANGE'
                         ? requestedAmount
@@ -440,7 +489,8 @@ export const PretDemandeWizardPage: React.FC = () => {
                 notaryEmail: notaryEmail.trim() || null,
                 notaryPhone: notaryPhone.trim() || null,
                 notaryAddress: notaryAddress.trim() || null,
-                notaryRib: notaryRib.replace(/\s+/g, '') || null,
+                notaryRib: null,
+                notaryDocumentFileId: notaryDocFile?.fileId ?? null,
                 customParameters: customValues,
                 consents: consentList,
                 uploadedDocuments: docLinks,
@@ -465,20 +515,78 @@ export const PretDemandeWizardPage: React.FC = () => {
         }
     };
 
+    const renderFormulaSelector = () => {
+        if (matchingFormulas.length <= 1) return null;
+        return (
+            <div className="pfo-soft-box" style={{ marginBottom: 14 }}>
+                <div style={{ fontWeight: 700, color: 'var(--pfo-navy)', marginBottom: 10 }}>
+                    Plusieurs formules sont disponibles pour votre échelle — choisissez votre formule :
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10 }}>
+                    {matchingFormulas.map((f) => {
+                        const isSelected = formula?.rangeId === f.rangeId;
+                        const linkedReps = (detail?.repaymentOptions || []).filter((o) => o.rangeId === f.rangeId);
+                        const repSummary =
+                            linkedReps.length > 0
+                                ? linkedReps
+                                      .map((r) => `${r.mode} : ${r.minInstalments}–${r.maxInstalments} éch.`)
+                                      .join(' · ')
+                                : f.maxYears
+                                ? `Durée max : ${f.maxYears} ans`
+                                : f.maxMonths
+                                ? `Durée max : ${f.maxMonths} mois`
+                                : '';
+                        return (
+                            <button
+                                key={f.rangeId}
+                                type="button"
+                                onClick={() => handleSelectFormula(f)}
+                                style={{
+                                    textAlign: 'left',
+                                    padding: '12px 14px',
+                                    borderRadius: 10,
+                                    border: isSelected ? '2px solid var(--pfo-pink)' : '1px solid #cbd5e1',
+                                    background: isSelected ? '#fdf2f8' : '#fff',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 4,
+                                }}
+                            >
+                                <strong style={{ color: 'var(--pfo-navy)', fontSize: 13.5 }}>
+                                    {f.label || `Formule #${f.rangeId}`}
+                                </strong>
+                                <span style={{ color: 'var(--pfo-pink)', fontWeight: 700, fontSize: 13 }}>
+                                    {formatDh(f.minAmount)} – {formatDh(f.maxAmount)}
+                                </span>
+                                {repSummary && (
+                                    <span style={{ color: 'var(--pfo-muted)', fontSize: 12 }}>{repSummary}</span>
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    };
+
     const renderAmountControls = () => {
         if (!formula) return null;
         if (calcMode === 'FIXED') {
             return (
-                <div className="pfo-soft-box">
-                    <div style={{ fontSize: 13, color: 'var(--pfo-muted)', marginBottom: 4 }}>
-                        {isDon
-                            ? 'Montant forfaitaire du Don (attribué selon votre échelle)'
-                            : 'Montant fixe du Prêt'}
+                <>
+                    {renderFormulaSelector()}
+                    <div className="pfo-soft-box">
+                        <div style={{ fontSize: 13, color: 'var(--pfo-muted)', marginBottom: 4 }}>
+                            {isDon
+                                ? 'Montant forfaitaire du Don (attribué selon votre échelle)'
+                                : 'Montant fixe du Prêt'}
+                        </div>
+                        <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--pfo-pink)' }}>
+                            {formatDh(formula.minAmount)}
+                        </div>
                     </div>
-                    <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--pfo-pink)' }}>
-                        {formatDh(formula.minAmount)}
-                    </div>
-                </div>
+                </>
             );
         }
         if (calcMode === 'PERCENTAGE') {
@@ -508,34 +616,37 @@ export const PretDemandeWizardPage: React.FC = () => {
         }
         const stepAmt = Math.max(1, Number(formula.stepAmount || 1000));
         return (
-            <div className="pfo-soft-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <strong style={{ color: 'var(--pfo-navy)' }}>Montant souhaité</strong>
-                    <strong style={{ fontSize: 20, color: 'var(--pfo-pink)' }}>{formatDh(requestedAmount)}</strong>
+            <>
+                {renderFormulaSelector()}
+                <div className="pfo-soft-box">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                        <strong style={{ color: 'var(--pfo-navy)' }}>Montant souhaité</strong>
+                        <strong style={{ fontSize: 20, color: 'var(--pfo-pink)' }}>{formatDh(requestedAmount)}</strong>
+                    </div>
+                    <input
+                        type="range"
+                        style={{ width: '100%' }}
+                        min={formula.minAmount}
+                        max={formula.maxAmount}
+                        step={stepAmt}
+                        value={requestedAmount}
+                        onChange={(e) => setRequestedAmount(Number(e.target.value))}
+                    />
+                    <div
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            fontSize: 12.5,
+                            color: 'var(--pfo-muted)',
+                            marginTop: 6,
+                        }}
+                    >
+                        <span>Min : {formatDh(formula.minAmount)}</span>
+                        <span>Palier : {formatDh(stepAmt)}</span>
+                        <span>Max : {formatDh(formula.maxAmount)}</span>
+                    </div>
                 </div>
-                <input
-                    type="range"
-                    style={{ width: '100%' }}
-                    min={formula.minAmount}
-                    max={formula.maxAmount}
-                    step={stepAmt}
-                    value={requestedAmount}
-                    onChange={(e) => setRequestedAmount(Number(e.target.value))}
-                />
-                <div
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontSize: 12.5,
-                        color: 'var(--pfo-muted)',
-                        marginTop: 6,
-                    }}
-                >
-                    <span>Min : {formatDh(formula.minAmount)}</span>
-                    <span>Palier : {formatDh(stepAmt)}</span>
-                    <span>Max : {formatDh(formula.maxAmount)}</span>
-                </div>
-            </div>
+            </>
         );
     };
 
@@ -830,39 +941,97 @@ export const PretDemandeWizardPage: React.FC = () => {
                     </div>
                 );
 
-            case 'NOTARY_VALIDATION':
+            case 'NOTARY_VALIDATION': {
+                const notaryPhase = (detail.notaryRibPhase || 'CREATION').toUpperCase();
+                if (notaryPhase === 'COMPLEMENT') {
+                    return (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                            <div
+                                style={{
+                                    padding: '14px 16px',
+                                    borderRadius: 10,
+                                    background: '#f8fafc',
+                                    border: '1px solid #cbd5e1',
+                                    fontSize: 13.5,
+                                    color: 'var(--pfo-navy)',
+                                    lineHeight: 1.5,
+                                }}
+                            >
+                                <strong>Dépôt des pièces notariées en phase de complément</strong>
+                                <div style={{ marginTop: 6, color: 'var(--pfo-muted)' }}>
+                                    Pour cette prestation, vous n’avez pas à saisir le RIB du notaire. Les documents
+                                    physiques (RIB du notaire et engagement) seront transmis lors de la phase de
+                                    complément du dossier, et le RIB sera saisi exclusivement par le gestionnaire
+                                    métier.
+                                </div>
+                            </div>
+                        </div>
+                    );
+                }
                 return (
-                    <div className="pfo-form-grid">
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                         <div className="pfo-field">
-                            <label>Nom du notaire *</label>
-                            <input value={notarySurname} onChange={(e) => setNotarySurname(e.target.value)} />
+                            <label>Scan du RIB du notaire ou de l’engagement notarié (PDF / JPG / PNG) *</label>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                                <input
+                                    type="file"
+                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    disabled={uploadingNotaryDoc}
+                                    onChange={async (e) => {
+                                        const file = e.target.files?.[0] || null;
+                                        if (!file) return;
+                                        setStepError(null);
+                                        setUploadingNotaryDoc(true);
+                                        try {
+                                            const uploaded = await pretFrontApi.uploadFile(file);
+                                            setNotaryDocFile(uploaded);
+                                        } catch (err) {
+                                            setStepError(extractFrontPretError(err));
+                                        } finally {
+                                            setUploadingNotaryDoc(false);
+                                        }
+                                    }}
+                                />
+                                {uploadingNotaryDoc && (
+                                    <span style={{ fontSize: 12.5, color: 'var(--pfo-muted)' }}>
+                                        Téléversement en cours…
+                                    </span>
+                                )}
+                                {notaryDocFile && (
+                                    <span
+                                        style={{
+                                            fontSize: 12.5,
+                                            fontWeight: 600,
+                                            color: 'var(--pfo-success)',
+                                        }}
+                                    >
+                                        ✓ Fichier joint : {notaryDocFile.originalName}
+                                    </span>
+                                )}
+                            </div>
                         </div>
-                        <div className="pfo-field">
-                            <label>Prénom du notaire</label>
-                            <input value={notaryGivenName} onChange={(e) => setNotaryGivenName(e.target.value)} />
-                        </div>
-                        <div className="pfo-field">
-                            <label>RIB du notaire (24 chiffres) *</label>
-                            <input
-                                maxLength={24}
-                                value={notaryRib}
-                                onChange={(e) => setNotaryRib(e.target.value.replace(/[^0-9]/g, ''))}
-                            />
-                        </div>
-                        <div className="pfo-field">
-                            <label>Téléphone du notaire</label>
-                            <input value={notaryPhone} onChange={(e) => setNotaryPhone(e.target.value)} />
-                        </div>
-                        <div className="pfo-field">
-                            <label>E-mail du notaire</label>
-                            <input type="email" value={notaryEmail} onChange={(e) => setNotaryEmail(e.target.value)} />
-                        </div>
-                        <div className="pfo-field">
-                            <label>Adresse du cabinet</label>
-                            <input value={notaryAddress} onChange={(e) => setNotaryAddress(e.target.value)} />
+
+                        <div className="pfo-form-grid">
+                            <div className="pfo-field">
+                                <label>Nom du notaire (optionnel)</label>
+                                <input value={notarySurname} onChange={(e) => setNotarySurname(e.target.value)} />
+                            </div>
+                            <div className="pfo-field">
+                                <label>Prénom du notaire (optionnel)</label>
+                                <input value={notaryGivenName} onChange={(e) => setNotaryGivenName(e.target.value)} />
+                            </div>
+                            <div className="pfo-field">
+                                <label>Téléphone du notaire (optionnel)</label>
+                                <input value={notaryPhone} onChange={(e) => setNotaryPhone(e.target.value)} />
+                            </div>
+                            <div className="pfo-field">
+                                <label>Adresse du cabinet (optionnel)</label>
+                                <input value={notaryAddress} onChange={(e) => setNotaryAddress(e.target.value)} />
+                            </div>
                         </div>
                     </div>
                 );
+            }
 
             case 'AMOUNT_CHOICE':
                 return renderAmountControls();
