@@ -88,7 +88,9 @@ export interface CatalogPrestation {
     campaignTitleAr?: string | null;
     versionNumber: string;
     startDate?: string | null;
+    startTime?: string | null;
     endDate?: string | null;
+    endTime?: string | null;
     nature: 'PRET' | 'DON' | 'PRET_DON' | string;
     processingMode: 'MANUAL' | 'AUTOMATIC' | string;
     annualRate: number;
