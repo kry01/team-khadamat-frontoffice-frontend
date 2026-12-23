@@ -180,7 +180,9 @@ export const PretDashboardPage: React.FC = () => {
                             'DON';
                         const tileColor = isDon ? 'success' : latestPrestation.color || 'pink';
                         const openTarget = () =>
-                            navigate(`/pret/prestations/${latestPrestation.versionId}`);
+                            navigate('/pret/prestations/detail', {
+                                state: { versionId: latestPrestation.versionId },
+                            });
 
                         return (
                             <article
@@ -304,7 +306,9 @@ export const PretDashboardPage: React.FC = () => {
                                                 type="button"
                                                 className="pfo-btn small"
                                                 onClick={() =>
-                                                    navigate(`/pret/demande/${draft.versionId}`)
+                                                    navigate('/pret/demande', {
+                                                        state: { versionId: draft.versionId },
+                                                    })
                                                 }
                                             >
                                                 <span>Reprendre</span>
@@ -359,7 +363,8 @@ export const PretDashboardPage: React.FC = () => {
                                         </div>
                                         <div className="pfo-actions">
                                             <Link
-                                                to={`/pret/mes-demandes/${d.id}`}
+                                                to="/pret/mes-demandes/suivi"
+                                                state={{ demandeId: d.id }}
                                                 className="pfo-btn small"
                                             >
                                                 <span>Compléter</span>

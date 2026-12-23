@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { extractFrontPretError, pretFrontApi } from '../../api/pret/pretFrontApi';
 import type { MemberDemandeDetail } from '../../model/pret/pretFrontTypes';
 import { usePretFront } from './PretFrontShell';
@@ -9,12 +9,13 @@ import {
     formatDateTimeFr,
     formatDh,
     repaymentModeLabel,
+    resolveSelectedDemandeId,
     tagKindClass,
 } from './pretFrontUtils';
 
 export const PretDemandeTrackingPage: React.FC = () => {
-    const { demandeId } = useParams<{ demandeId: string }>();
     const location = useLocation();
+    const demandeId = resolveSelectedDemandeId((location.state as any)?.demandeId);
     const { profile, refreshAll } = usePretFront();
 
     const [detail, setDetail] = useState<MemberDemandeDetail | null>(null);
@@ -30,16 +31,21 @@ export const PretDemandeTrackingPage: React.FC = () => {
     );
 
     const [uploadingDocId, setUploadingDocId] = useState<number | null>(null);
+    const [stagedFiles, setStagedFiles] = useState<Record<number, File>>({});
     const [confirmWithdraw, setConfirmWithdraw] = useState(false);
     const [withdrawReason, setWithdrawReason] = useState('');
     const [withdrawing, setWithdrawing] = useState(false);
 
     const loadDetail = useCallback(async () => {
-        if (!demandeId) return;
+        if (!demandeId) {
+            setLoading(false);
+            setError('Aucun dossier sélectionné.');
+            return;
+        }
         setLoading(true);
         setError(null);
         try {
-            const data = await pretFrontApi.getMyDemandeDetail(Number(demandeId));
+            const data = await pretFrontApi.getMyDemandeDetail(demandeId);
             setDetail(data);
         } catch (err) {
             setError(extractFrontPretError(err));
@@ -69,6 +75,11 @@ export const PretDemandeTrackingPage: React.FC = () => {
                 demandeDocumentId
             );
             setDetail(updated);
+            setStagedFiles((prev) => {
+                const next = { ...prev };
+                delete next[demandeDocumentId];
+                return next;
+            });
             setFeedback({
                 kind: 'success',
                 text: 'Votre nouveau document a bien été transmis au gestionnaire métier.',
@@ -140,7 +151,10 @@ export const PretDemandeTrackingPage: React.FC = () => {
     const actionUpper = (summary.expectedMemberAction || '').toUpperCase();
     const needsRescan = actionUpper === 'RESCAN_DOC';
     const needsPhase2 = actionUpper === 'UPLOAD_PHASE2_DOC';
-    const isRejectedOrWithdrawn = ['REJETE', 'REJETE_METIER', 'DESISTE'].includes(statusUpper);
+    const isRejectedOrWithdrawn =
+        ['DESISTE'].includes(statusUpper) ||
+        statusUpper.includes('REJETE') ||
+        statusUpper.includes('REFUS');
 
     const visitedStatusCodes = new Set<string>();
     for (const h of detail.history || []) {
@@ -191,10 +205,15 @@ export const PretDemandeTrackingPage: React.FC = () => {
         if (isRejectedOrWithdrawn) {
             return code === statusUpper || visitedStatusCodes.has(code) || w.initialState;
         }
-        if (['REJETE', 'REJETE_METIER', 'DESISTE'].includes(code)) {
-            return code === statusUpper;
-        }
-        if (['REJETE_POUR_SCAN', 'REJETE_RESCAN', 'RESCAN', 'RETOUR_DAF'].includes(code)) {
+        // Exception / rejection / refusal / return / rescan branches only appear if current or actually visited
+        const isExceptionBranch =
+            code === 'DESISTE' ||
+            code.includes('REJET') ||
+            code.includes('REFUS') ||
+            code.includes('RESCAN') ||
+            code.includes('RETOUR') ||
+            (w.finalState && code !== 'VIRE');
+        if (isExceptionBranch) {
             return code === statusUpper || visitedStatusCodes.has(code);
         }
         return true;
@@ -436,7 +455,7 @@ export const PretDemandeTrackingPage: React.FC = () => {
                     {/* Documents & Inline Rescan / Phase 2 Upload */}
                     <div className="pfo-panel">
                         <div className="pfo-panel-head">
-                            <h2>Pièces justificatives ({detail.documents.length})</h2>
+                            <h2>Pièces justificatives</h2>
                         </div>
 
                         {detail.documents.length === 0 ? (
@@ -502,37 +521,121 @@ export const PretDemandeTrackingPage: React.FC = () => {
                                                 )}
                                             </div>
 
-                                            {canUploadHere && (
-                                                <label
-                                                    className="pfo-upload-zone"
-                                                    style={{ marginTop: 12 }}
-                                                >
-                                                    <PretIcon name="upload" size={20} />
-                                                    <strong style={{ fontSize: 13 }}>
-                                                        {isUploading
-                                                            ? 'Envoi en cours…'
-                                                            : 'Cliquez pour téléverser le nouveau scan (PDF)'}
-                                                    </strong>
-                                                    <small style={{ color: 'var(--muted)' }}>
-                                                        Format PDF accepté
-                                                    </small>
-                                                    <input
-                                                        type="file"
-                                                        accept="application/pdf,.pdf"
-                                                        style={{ display: 'none' }}
-                                                        disabled={isUploading}
-                                                        onChange={(e) => {
-                                                            const selected = e.target.files?.[0] || null;
-                                                            e.target.value = '';
-                                                            handleRescanUpload(
-                                                                doc.demandeDocumentId,
-                                                                doc.requiredDocumentId,
-                                                                selected
-                                                            );
-                                                        }}
-                                                    />
-                                                </label>
-                                            )}
+                                            {canUploadHere && (() => {
+                                                const stagedFile = stagedFiles[doc.demandeDocumentId] || null;
+                                                const handleStage = (selected: File | null) => {
+                                                    if (!selected) return;
+                                                    setStagedFiles((prev) => ({
+                                                        ...prev,
+                                                        [doc.demandeDocumentId]: selected,
+                                                    }));
+                                                };
+                                                const handleClearStaged = () => {
+                                                    setStagedFiles((prev) => {
+                                                        const next = { ...prev };
+                                                        delete next[doc.demandeDocumentId];
+                                                        return next;
+                                                    });
+                                                };
+                                                return (
+                                                    <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                                        <label
+                                                            className="pfo-upload-zone"
+                                                            onDragOver={(e) => e.preventDefault()}
+                                                            onDrop={(e) => {
+                                                                e.preventDefault();
+                                                                if (isUploading) return;
+                                                                const dropped = e.dataTransfer.files?.[0] || null;
+                                                                if (dropped) handleStage(dropped);
+                                                            }}
+                                                        >
+                                                            <PretIcon name="upload" size={20} />
+                                                            <strong style={{ fontSize: 13 }}>
+                                                                {stagedFile
+                                                                    ? 'Fichier prêt à être envoyé — cliquez ou déposez un autre PDF pour remplacer'
+                                                                    : 'Cliquez ou déposez le nouveau scan (PDF)'}
+                                                            </strong>
+                                                            <small style={{ color: 'var(--muted)' }}>
+                                                                {stagedFile
+                                                                    ? `${stagedFile.name} (${(stagedFile.size / 1024).toFixed(1)} Ko)`
+                                                                    : 'Format PDF accepté'}
+                                                            </small>
+                                                            <input
+                                                                type="file"
+                                                                accept="application/pdf,.pdf"
+                                                                style={{ display: 'none' }}
+                                                                disabled={isUploading}
+                                                                onChange={(e) => {
+                                                                    const selected = e.target.files?.[0] || null;
+                                                                    e.target.value = '';
+                                                                    handleStage(selected);
+                                                                }}
+                                                            />
+                                                        </label>
+
+                                                        {stagedFile && (
+                                                            <div
+                                                                style={{
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                    justifyContent: 'space-between',
+                                                                    gap: 10,
+                                                                    flexWrap: 'wrap',
+                                                                    padding: '10px 12px',
+                                                                    borderRadius: 10,
+                                                                    background: '#f5f9fb',
+                                                                    border: '1px solid var(--line)',
+                                                                }}
+                                                            >
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                                                                    <PretIcon name="file" size={16} />
+                                                                    <span
+                                                                        style={{
+                                                                            fontSize: 13,
+                                                                            fontWeight: 600,
+                                                                            color: 'var(--ink)',
+                                                                            overflow: 'hidden',
+                                                                            textOverflow: 'ellipsis',
+                                                                            whiteSpace: 'nowrap',
+                                                                        }}
+                                                                    >
+                                                                        {stagedFile.name}
+                                                                    </span>
+                                                                </div>
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="pfo-btn secondary small"
+                                                                        disabled={isUploading}
+                                                                        onClick={handleClearStaged}
+                                                                    >
+                                                                        Retirer
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="pfo-btn small"
+                                                                        disabled={isUploading}
+                                                                        onClick={() =>
+                                                                            handleRescanUpload(
+                                                                                doc.demandeDocumentId,
+                                                                                doc.requiredDocumentId,
+                                                                                stagedFile
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <PretIcon name="upload" size={14} />
+                                                                        <span>
+                                                                            {isUploading
+                                                                                ? 'Envoi en cours…'
+                                                                                : 'Envoyer le nouveau scan'}
+                                                                        </span>
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
                                         </div>
                                     );
                                 })}
@@ -616,70 +719,290 @@ export const PretDemandeTrackingPage: React.FC = () => {
                     )}
                 </div>
 
-                {/* Right Column: Unified Workflow Stepper + History Timeline */}
+                {/* Right Column: 3-Stage Avancement du traitement */}
                 <div className="pfo-stack">
-                    {visibleWfSteps.length > 0 && (
-                        <div className="pfo-panel">
-                            <div className="pfo-panel-head">
-                                <h2>Avancement du traitement</h2>
-                            </div>
-                            <div className="pfo-wf-track">
-                                {visibleWfSteps.map((w) => {
-                                    const code = (w.code || '').toUpperCase();
-                                    const isCurrent = code === statusUpper;
-                                    const isDone =
-                                        !isCurrent &&
-                                        (visitedStatusCodes.has(code) ||
-                                            (!isRejectedOrWithdrawn && w.stepOrder < currentWfOrder));
-                                    const isDangerCurrent =
-                                        isCurrent &&
-                                        ((w.badgeKind || '').toLowerCase() === 'danger' ||
-                                            isRejectedOrWithdrawn);
-                                    return (
-                                        <div
-                                            key={w.id}
-                                            className={`pfo-wf-node ${
-                                                isCurrent
-                                                    ? `current${isDangerCurrent ? ' danger' : ''}`
-                                                    : isDone
-                                                    ? 'done'
-                                                    : ''
-                                            }`}
-                                        >
-                                            <span className="pfo-wf-dot" />
-                                            <div className="pfo-wf-head">
-                                                <strong>{w.frontofficeLabel}</strong>
+                    {(() => {
+                        const historyByStatus = new Map<string, string>();
+                        for (const h of detail.history || []) {
+                            const key = (h.newStatus || '').toUpperCase();
+                            if (key && h.actionAtUtc && !historyByStatus.has(key)) {
+                                historyByStatus.set(key, h.actionAtUtc);
+                            }
+                        }
+
+                        const initialStep = visibleWfSteps.find(
+                            (w) => w.initialState || (w.code || '').toUpperCase() === 'ENVOYE'
+                        );
+                        const initialCode = (initialStep?.code || 'ENVOYE').toUpperCase();
+
+                        const finalVireStep = visibleWfSteps.find(
+                            (w) => (w.code || '').toUpperCase() === 'VIRE'
+                        );
+                        const terminalCodes = new Set([
+                            initialCode,
+                            'VIRE',
+                            'REJETE',
+                            'REJETE_METIER',
+                            'DESISTE',
+                        ]);
+                        const middleSteps = visibleWfSteps.filter(
+                            (w) => !terminalCodes.has((w.code || '').toUpperCase())
+                        );
+
+                        const isVire = statusUpper === 'VIRE';
+                        const isInProcessing = !isVire && !isRejectedOrWithdrawn;
+                        const isMiddleDone = isVire;
+
+                        const envDate =
+                            historyByStatus.get(initialCode) || summary.submittedAtUtc || undefined;
+                        const finalDate = historyByStatus.get(statusUpper) || undefined;
+
+                        const finalTitle = isRejectedOrWithdrawn
+                            ? statusUpper === 'DESISTE'
+                                ? 'Désisté'
+                                : 'Rejeté'
+                            : 'Viré';
+                        const finalSubtitle = isRejectedOrWithdrawn
+                            ? statusUpper === 'DESISTE'
+                                ? 'Vous vous êtes désisté de cette demande.'
+                                : 'Votre demande n’a pas pu être retenue.'
+                            : finalVireStep?.frontDescription ||
+                              'Le montant accordé est viré sur votre compte bancaire.';
+
+                        return (
+                            <div className="pfo-panel">
+                                <div className="pfo-panel-head">
+                                    <h2>Avancement du traitement</h2>
+                                </div>
+
+                                <div className="pfo-stage-list">
+                                    {/* Stage 1: Envoyé */}
+                                    <div className="pfo-stage done">
+                                        <div className="pfo-stage-marker">
+                                            <span className="pfo-stage-icon done">
+                                                <PretIcon name="check" size={14} />
+                                            </span>
+                                            <span className="pfo-stage-line done" />
+                                        </div>
+                                        <div className="pfo-stage-content">
+                                            <div className="pfo-stage-head">
+                                                <strong>Envoyé</strong>
+                                                <span className="pfo-stage-pill done">Validée</span>
                                             </div>
-                                            {w.frontDescription && (
-                                                <p style={{ fontSize: 12, marginTop: 4 }}>
-                                                    {w.frontDescription}
-                                                </p>
+                                            <p className="pfo-stage-desc">
+                                                Votre demande a bien été transmise.
+                                            </p>
+                                            {envDate && (
+                                                <small className="pfo-stage-date">
+                                                    {formatDateTimeFr(envDate)}
+                                                </small>
                                             )}
                                         </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="pfo-panel">
-                        <div className="pfo-panel-head">
-                            <h2>Historique des événements ({detail.history.length})</h2>
-                        </div>
-                        {detail.history.length === 0 ? (
-                            <p>Aucun événement enregistré pour le moment.</p>
-                        ) : (
-                            <div className="pfo-timeline">
-                                {detail.history.map((h) => (
-                                    <div key={h.id} className="pfo-timeline-item">
-                                        <strong>{h.frontStatusLabel}</strong>
-                                        {h.comment && <p>{h.comment}</p>}
-                                        <small>{formatDateTimeFr(h.actionAtUtc)}</small>
                                     </div>
-                                ))}
+
+                                    {/* Stage 2: En cours de traitement (always opened with sub-steps) */}
+                                    <div
+                                        className={`pfo-stage ${
+                                            isMiddleDone
+                                                ? 'done'
+                                                : isInProcessing
+                                                ? 'current'
+                                                : 'done'
+                                        }`}
+                                    >
+                                        <div className="pfo-stage-marker">
+                                            <span
+                                                className={`pfo-stage-icon ${
+                                                    isMiddleDone || isRejectedOrWithdrawn
+                                                        ? 'done'
+                                                        : 'current'
+                                                }`}
+                                            >
+                                                {isMiddleDone || isRejectedOrWithdrawn ? (
+                                                    <PretIcon name="check" size={14} />
+                                                ) : (
+                                                    <span className="pfo-stage-dot current" />
+                                                )}
+                                            </span>
+                                            <span
+                                                className={`pfo-stage-line ${
+                                                    isVire || isRejectedOrWithdrawn ? 'done' : ''
+                                                }`}
+                                            />
+                                        </div>
+                                        <div className="pfo-stage-content">
+                                            <div className="pfo-stage-head">
+                                                <strong>En cours de traitement</strong>
+                                                <span
+                                                    className={`pfo-stage-pill ${
+                                                        isMiddleDone
+                                                            ? 'done'
+                                                            : isInProcessing
+                                                            ? 'current'
+                                                            : 'neutral'
+                                                    }`}
+                                                >
+                                                    {isMiddleDone
+                                                        ? 'Terminé'
+                                                        : isInProcessing
+                                                        ? 'En cours'
+                                                        : 'Interrompu'}
+                                                </span>
+                                            </div>
+
+                                            {middleSteps.length > 0 && (
+                                                <div className="pfo-substeps">
+                                                    {middleSteps.map((w) => {
+                                                        const code = (w.code || '').toUpperCase();
+                                                        const isSubCurrent = code === statusUpper;
+                                                        const isSubDone =
+                                                            !isSubCurrent &&
+                                                            (isVire ||
+                                                                visitedStatusCodes.has(code) ||
+                                                                (!isRejectedOrWithdrawn &&
+                                                                    w.stepOrder < currentWfOrder));
+                                                        const isSubDanger =
+                                                            isSubCurrent &&
+                                                            ((w.badgeKind || '').toLowerCase() ===
+                                                                'danger' ||
+                                                                (w.badgeKind || '').toLowerCase() ===
+                                                                    'warning' ||
+                                                                code.includes('REJETE') ||
+                                                                code.includes('RESCAN'));
+                                                        const subDate = historyByStatus.get(code);
+                                                        const stateClass = isSubCurrent
+                                                            ? `current${isSubDanger ? ' danger' : ''}`
+                                                            : isSubDone
+                                                            ? 'done'
+                                                            : 'upcoming';
+
+                                                        const hideRepeatedTitle =
+                                                            (w.frontofficeLabel || '')
+                                                                .trim()
+                                                                .toLowerCase() ===
+                                                            'en cours de traitement';
+
+                                                        return (
+                                                            <div
+                                                                key={w.id}
+                                                                className={`pfo-substep ${stateClass}`}
+                                                            >
+                                                                <span className="pfo-substep-indicator">
+                                                                    {isSubDone ? (
+                                                                        <PretIcon
+                                                                            name="check"
+                                                                            size={12}
+                                                                        />
+                                                                    ) : isSubCurrent ? (
+                                                                        <span
+                                                                            className={`pfo-substep-dot current${
+                                                                                isSubDanger
+                                                                                    ? ' danger'
+                                                                                    : ''
+                                                                            }`}
+                                                                            aria-hidden="true"
+                                                                        />
+                                                                    ) : (
+                                                                        <span className="pfo-substep-dot" />
+                                                                    )}
+                                                                </span>
+                                                                <div className="pfo-substep-body">
+                                                                    {!hideRepeatedTitle && (
+                                                                        <strong>
+                                                                            {w.frontofficeLabel}
+                                                                        </strong>
+                                                                    )}
+                                                                    {w.frontDescription ? (
+                                                                        <p
+                                                                            className={
+                                                                                hideRepeatedTitle
+                                                                                    ? 'pfo-substep-primary'
+                                                                                    : undefined
+                                                                            }
+                                                                        >
+                                                                            {w.frontDescription}
+                                                                        </p>
+                                                                    ) : hideRepeatedTitle ? (
+                                                                        <p className="pfo-substep-primary">
+                                                                            {w.frontofficeLabel}
+                                                                        </p>
+                                                                    ) : null}
+                                                                    {subDate && (
+                                                                        <small>
+                                                                            {formatDateTimeFr(
+                                                                                subDate
+                                                                            )}
+                                                                        </small>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Stage 3: Viré (or terminal Rejeté / Désisté) */}
+                                    <div
+                                        className={`pfo-stage ${
+                                            isVire
+                                                ? 'done'
+                                                : isRejectedOrWithdrawn
+                                                ? 'danger'
+                                                : 'upcoming'
+                                        }`}
+                                    >
+                                        <div className="pfo-stage-marker">
+                                            <span
+                                                className={`pfo-stage-icon ${
+                                                    isVire
+                                                        ? 'done'
+                                                        : isRejectedOrWithdrawn
+                                                        ? 'danger'
+                                                        : 'upcoming'
+                                                }`}
+                                            >
+                                                {isVire ? (
+                                                    <PretIcon name="check" size={14} />
+                                                ) : isRejectedOrWithdrawn ? (
+                                                    <PretIcon name="close" size={14} />
+                                                ) : (
+                                                    <span className="pfo-stage-dot" />
+                                                )}
+                                            </span>
+                                        </div>
+                                        <div className="pfo-stage-content">
+                                            <div className="pfo-stage-head">
+                                                <strong>{finalTitle}</strong>
+                                                {isVire && (
+                                                    <span className="pfo-stage-pill done">
+                                                        Effectué
+                                                    </span>
+                                                )}
+                                                {isRejectedOrWithdrawn && (
+                                                    <span className="pfo-stage-pill danger">
+                                                        Clôturé
+                                                    </span>
+                                                )}
+                                                {!isVire && !isRejectedOrWithdrawn && (
+                                                    <span className="pfo-stage-pill neutral">
+                                                        À venir
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <p className="pfo-stage-desc">{finalSubtitle}</p>
+                                            {(isVire || isRejectedOrWithdrawn) && finalDate && (
+                                                <small className="pfo-stage-date">
+                                                    {formatDateTimeFr(finalDate)}
+                                                </small>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
-                        )}
-                    </div>
+                        );
+                    })()}
                 </div>
             </div>
         </div>

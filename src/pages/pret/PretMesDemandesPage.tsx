@@ -117,8 +117,7 @@ export const PretMesDemandesPage: React.FC = () => {
             {savedDrafts.length > 0 && (
                 <div className="pfo-panel">
                     <div className="pfo-panel-head" style={{ marginBottom: 12 }}>
-                        <h2>Brouillons en cours de saisie ({savedDrafts.length})</h2>
-                        <span className="pfo-tag pink">Sauvegarde automatique locale</span>
+                        <h2>Brouillons en cours de saisie</h2>
                     </div>
 
                     <div className="pfo-stack" style={{ gap: 10 }}>
@@ -141,7 +140,9 @@ export const PretMesDemandesPage: React.FC = () => {
                                             type="button"
                                             className="pfo-btn small"
                                             onClick={() =>
-                                                navigate(`/pret/demande/${draft.versionId}`)
+                                                navigate('/pret/demande', {
+                                                    state: { versionId: draft.versionId },
+                                                })
                                             }
                                         >
                                             <span>Reprendre</span>
@@ -297,7 +298,8 @@ export const PretMesDemandesPage: React.FC = () => {
                                             </td>
                                             <td>
                                                 <Link
-                                                    to={`/pret/mes-demandes/${d.id}`}
+                                                    to="/pret/mes-demandes/suivi"
+                                                    state={{ demandeId: d.id }}
                                                     className={`pfo-btn small ${
                                                         needsAction ? '' : 'secondary'
                                                     }`}

@@ -231,10 +231,10 @@ function AppRoutes() {
             <Route path="/pret" element={<PretFrontLayout />}>
                 <Route index element={<PretDashboardPage />} />
                 <Route path="prestations" element={<PretCatalogPage />} />
-                <Route path="prestations/:versionId" element={<PretPrestationDetailPage />} />
-                <Route path="demande/:versionId" element={<PretDemandeWizardPage />} />
+                <Route path="prestations/detail" element={<PretPrestationDetailPage />} />
+                <Route path="demande" element={<PretDemandeWizardPage />} />
                 <Route path="mes-demandes" element={<PretMesDemandesPage />} />
-                <Route path="mes-demandes/:demandeId" element={<PretDemandeTrackingPage />} />
+                <Route path="mes-demandes/suivi" element={<PretDemandeTrackingPage />} />
                 <Route path="simulation" element={<PretSimulationPage />} />
             </Route>
         </Routes>

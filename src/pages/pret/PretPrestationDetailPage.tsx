@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { extractFrontPretError, pretFrontApi } from '../../api/pret/pretFrontApi';
 import type { CatalogDetail } from '../../model/pret/pretFrontTypes';
 import { usePretFront } from './PretFrontShell';
@@ -13,12 +13,14 @@ import {
     mapAdvantageIcon,
     readWizardDraftStep,
     repaymentModeLabel,
+    resolveSelectedVersionId,
     ROLE_LABELS_FR,
     tagKindClass,
 } from './pretFrontUtils';
 
 export const PretPrestationDetailPage: React.FC = () => {
-    const { versionId } = useParams<{ versionId: string }>();
+    const location = useLocation();
+    const versionId = resolveSelectedVersionId((location.state as any)?.versionId);
     const navigate = useNavigate();
     const { demandes } = usePretFront();
 
@@ -28,12 +30,16 @@ export const PretPrestationDetailPage: React.FC = () => {
     const [draftBump, setDraftBump] = useState(0);
 
     useEffect(() => {
-        if (!versionId) return;
+        if (!versionId) {
+            setLoading(false);
+            setError('Aucune prestation sélectionnée.');
+            return;
+        }
         let active = true;
         setLoading(true);
         setError(null);
         pretFrontApi
-            .getCatalogDetail(Number(versionId))
+            .getCatalogDetail(versionId)
             .then((res) => {
                 if (active) setDetail(res);
             })
@@ -188,7 +194,11 @@ export const PretPrestationDetailPage: React.FC = () => {
                         <button
                             type="button"
                             className="pfo-btn"
-                            onClick={() => navigate(`/pret/mes-demandes/${prestation.activeRequestId}`)}
+                            onClick={() =>
+                                navigate('/pret/mes-demandes/suivi', {
+                                    state: { demandeId: prestation.activeRequestId },
+                                })
+                            }
                         >
                             <PretIcon name="file" size={16} />
                             <span>Suivre ma demande en cours</span>
@@ -198,7 +208,11 @@ export const PretPrestationDetailPage: React.FC = () => {
                             type="button"
                             className="pfo-btn"
                             disabled={!canApply}
-                            onClick={() => navigate(`/pret/demande/${prestation.versionId}`)}
+                            onClick={() =>
+                                navigate('/pret/demande', {
+                                    state: { versionId: prestation.versionId },
+                                })
+                            }
                         >
                             <PretIcon name="plus" size={16} />
                             <span>
@@ -215,7 +229,8 @@ export const PretPrestationDetailPage: React.FC = () => {
 
                     {!isClosed && (
                         <Link
-                            to={`/pret/simulation?versionId=${prestation.versionId}`}
+                            to="/pret/simulation"
+                            state={{ versionId: prestation.versionId }}
                             className="pfo-btn white-cta"
                         >
                             <PretIcon name="chart" size={16} />
@@ -292,7 +307,11 @@ export const PretPrestationDetailPage: React.FC = () => {
                         <button
                             type="button"
                             className="pfo-btn small"
-                            onClick={() => navigate(`/pret/demande/${prestation.versionId}`)}
+                            onClick={() =>
+                                navigate('/pret/demande', {
+                                    state: { versionId: prestation.versionId },
+                                })
+                            }
                         >
                             <PretIcon name="plus" size={14} />
                             <span>
@@ -331,7 +350,9 @@ export const PretPrestationDetailPage: React.FC = () => {
                                                     type="button"
                                                     className="pfo-btn small"
                                                     onClick={() =>
-                                                        navigate(`/pret/demande/${prestation.versionId}`)
+                                                        navigate('/pret/demande', {
+                                                            state: { versionId: prestation.versionId },
+                                                        })
                                                     }
                                                 >
                                                     Déposer une demande
@@ -369,9 +390,9 @@ export const PretPrestationDetailPage: React.FC = () => {
                                                             type="button"
                                                             className="pfo-btn small"
                                                             onClick={() =>
-                                                                navigate(
-                                                                    `/pret/demande/${prestation.versionId}`
-                                                                )
+                                                                navigate('/pret/demande', {
+                                                                    state: { versionId: prestation.versionId },
+                                                                })
                                                             }
                                                         >
                                                             Reprendre
@@ -440,7 +461,8 @@ export const PretPrestationDetailPage: React.FC = () => {
                                                 </td>
                                                 <td>
                                                     <Link
-                                                        to={`/pret/mes-demandes/${d.id}`}
+                                                        to="/pret/mes-demandes/suivi"
+                                                        state={{ demandeId: d.id }}
                                                         className={`pfo-btn small ${
                                                             needsAction ? '' : 'secondary'
                                                         }`}
@@ -742,7 +764,8 @@ export const PretPrestationDetailPage: React.FC = () => {
                         {!isClosed && (
                             <div className="pfo-form-actions">
                                 <Link
-                                    to={`/pret/simulation?versionId=${prestation.versionId}`}
+                                    to="/pret/simulation"
+                                    state={{ versionId: prestation.versionId }}
                                     className="pfo-btn secondary small"
                                 >
                                     Simuler
@@ -752,7 +775,11 @@ export const PretPrestationDetailPage: React.FC = () => {
                                         type="button"
                                         className="pfo-btn small"
                                         disabled={!canApply}
-                                        onClick={() => navigate(`/pret/demande/${prestation.versionId}`)}
+                                        onClick={() =>
+                                navigate('/pret/demande', {
+                                    state: { versionId: prestation.versionId },
+                                })
+                            }
                                     >
                                         <span>Commencer la demande</span>
                                         <PretIcon name="arrow" size={14} />

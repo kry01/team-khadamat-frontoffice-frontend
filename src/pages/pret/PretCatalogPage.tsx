@@ -363,7 +363,9 @@ export const PretCatalogPage: React.FC = () => {
                                 setUnavailableModalLabel(item.label);
                                 return;
                             }
-                            navigate(`/pret/prestations/${item.versionId}`);
+                            navigate('/pret/prestations/detail', {
+                                state: { versionId: item.versionId },
+                            });
                         };
 
                         return (

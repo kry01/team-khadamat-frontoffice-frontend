@@ -53,6 +53,7 @@ export const PretFrontLayout: React.FC = () => {
 
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const dropdownRef = useRef<HTMLDivElement | null>(null);
 
     const refreshAll = useCallback(async () => {
@@ -100,34 +101,14 @@ export const PretFrontLayout: React.FC = () => {
         }
     };
 
-    const actionNeededCount = useMemo(
-        () =>
-            demandes.filter((d) =>
-                ['RESCAN_DOC', 'UPLOAD_PHASE2_DOC'].includes((d.expectedMemberAction || '').toUpperCase())
-            ).length,
-        [demandes]
-    );
-
     const navItems: SidebarNavItem[] = useMemo(
         () => [
             { to: '/pret', label: 'Tableau de bord', icon: 'grid', end: true },
-            {
-                to: '/pret/prestations',
-                label: 'Prestations Prêts & Dons',
-                icon: 'layers',
-                badgeCount: catalog.length > 0 ? catalog.length : undefined,
-                badgeTone: 'navy',
-            },
-            {
-                to: '/pret/mes-demandes',
-                label: 'Mes demandes',
-                icon: 'file',
-                badgeCount: actionNeededCount > 0 ? actionNeededCount : demandes.length > 0 ? demandes.length : undefined,
-                badgeTone: actionNeededCount > 0 ? 'pink' : 'navy',
-            },
+            { to: '/pret/prestations', label: 'Prestations Prêts & Dons', icon: 'layers' },
+            { to: '/pret/mes-demandes', label: 'Mes demandes', icon: 'file' },
             { to: '/pret/simulation', label: 'Simulateur', icon: 'chart' },
         ],
-        [catalog.length, demandes.length, actionNeededCount]
+        []
     );
 
     const breadcrumbTrail = useMemo(() => {
@@ -143,7 +124,7 @@ export const PretFrontLayout: React.FC = () => {
             items.push({ label: 'Détail de la prestation' });
         } else if (p.startsWith('/pret/prestations')) {
             items.push({ label: 'Prestations Prêts & Dons' });
-        } else if (p.startsWith('/pret/demande/')) {
+        } else if (p === '/pret/demande' || p.startsWith('/pret/demande/')) {
             items.push({ label: 'Prestations', to: '/pret/prestations' });
             items.push({ label: 'Nouvelle demande' });
         } else if (p.startsWith('/pret/mes-demandes/')) {
@@ -264,9 +245,28 @@ export const PretFrontLayout: React.FC = () => {
                         className={`pfo-sidebar-backdrop${mobileMenuOpen ? ' open' : ''}`}
                         onClick={() => setMobileMenuOpen(false)}
                     />
-                    <aside className={`pfo-sidebar${mobileMenuOpen ? ' open' : ''}`}>
-                        <div className="pfo-side-group" style={{ marginTop: 4 }}>
-                            Mon espace Prêts &amp; Dons
+                    <aside
+                        className={`pfo-sidebar${mobileMenuOpen ? ' open' : ''}${
+                            sidebarCollapsed ? ' collapsed' : ''
+                        }`}
+                    >
+                        <div className="pfo-sidebar-head">
+                            {!sidebarCollapsed && (
+                                <div className="pfo-side-group">Mon espace Prêts &amp; Dons</div>
+                            )}
+                            <button
+                                type="button"
+                                className="pfo-collapse-btn"
+                                onClick={() => setSidebarCollapsed((v) => !v)}
+                                title={sidebarCollapsed ? 'Ouvrir le menu' : 'Réduire le menu'}
+                                aria-label={sidebarCollapsed ? 'Ouvrir le menu' : 'Réduire le menu'}
+                            >
+                                <span
+                                    className={`pfo-collapse-icon${sidebarCollapsed ? ' rotated' : ''}`}
+                                >
+                                    <PretIcon name="chevron" size={15} />
+                                </span>
+                            </button>
                         </div>
                         <nav className="pfo-side-nav" aria-label="Navigation Prêts et Dons">
                             {navItems.map((item) => (
@@ -274,19 +274,11 @@ export const PretFrontLayout: React.FC = () => {
                                     key={item.to}
                                     to={item.to}
                                     end={item.end}
+                                    title={item.label}
                                     className={({ isActive }) => `pfo-side-link${isActive ? ' active' : ''}`}
                                 >
                                     <PretIcon name={item.icon} size={18} />
                                     <span>{item.label}</span>
-                                    {item.badgeCount !== undefined && (
-                                        <span
-                                            className={`pfo-pill-count${
-                                                item.badgeTone === 'navy' ? ' navy' : ''
-                                            }`}
-                                        >
-                                            {item.badgeCount}
-                                        </span>
-                                    )}
                                 </NavLink>
                             ))}
                         </nav>
@@ -295,12 +287,17 @@ export const PretFrontLayout: React.FC = () => {
                             <button
                                 type="button"
                                 className="pfo-side-link"
+                                title="Mon Profil"
                                 onClick={() => navigate('/profile', { state: { matricule } })}
                             >
                                 <PretIcon name="user" size={18} />
                                 <span>Mon Profil</span>
                             </button>
-                            <Link to="/espace-personnel" className="pfo-side-link">
+                            <Link
+                                to="/espace-personnel"
+                                className="pfo-side-link"
+                                title="Retour à l’Espace Personnel"
+                            >
                                 <PretIcon name="home" size={18} />
                                 <span>Retour à l’Espace Personnel</span>
                             </Link>

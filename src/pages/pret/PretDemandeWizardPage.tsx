@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { extractFrontPretError, pretFrontApi } from '../../api/pret/pretFrontApi';
 import type {
     AmortizationPreview,
@@ -14,10 +14,12 @@ import {
     formatDh,
     getWizardDraftKey,
     repaymentModeLabel,
+    resolveSelectedVersionId,
 } from './pretFrontUtils';
 
 export const PretDemandeWizardPage: React.FC = () => {
-    const { versionId } = useParams<{ versionId: string }>();
+    const location = useLocation();
+    const versionId = resolveSelectedVersionId((location.state as any)?.versionId);
     const navigate = useNavigate();
     const { refreshAll } = usePretFront();
 
@@ -657,8 +659,8 @@ export const PretDemandeWizardPage: React.FC = () => {
             }
 
             await refreshAll();
-            navigate(`/pret/mes-demandes/${created.summary.id}`, {
-                state: { justSubmitted: true },
+            navigate('/pret/mes-demandes/suivi', {
+                state: { demandeId: created.summary.id, justSubmitted: true },
             });
         } catch (e) {
             setStepError(extractFrontPretError(e));
@@ -1602,7 +1604,8 @@ export const PretDemandeWizardPage: React.FC = () => {
                     </div>
                 </div>
                 <Link
-                    to={`/pret/prestations/${detail.prestation.versionId}`}
+                    to="/pret/prestations/detail"
+                    state={{ versionId: detail.prestation.versionId }}
                     className="pfo-btn secondary"
                 >
                     Retour à la prestation
@@ -1654,7 +1657,8 @@ export const PretDemandeWizardPage: React.FC = () => {
                     </p>
                 </div>
                 <Link
-                    to={`/pret/prestations/${detail.prestation.versionId}`}
+                    to="/pret/prestations/detail"
+                    state={{ versionId: detail.prestation.versionId }}
                     className="pfo-btn secondary small"
                 >
                     <PretIcon name="arrowLeft" size={14} />

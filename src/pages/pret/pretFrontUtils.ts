@@ -156,3 +156,64 @@ export function frequencyLabel(freq?: string | null): string {
     if (f === 'BIMONTHLY') return 'Bimestriel (6 échéances/an)';
     return freq || '—';
 }
+
+const SESSION_VERSION_KEY = 'pret_fo_selected_version_id';
+const SESSION_DEMANDE_KEY = 'pret_fo_selected_demande_id';
+
+export function saveSelectedVersionId(versionId: number | string | null | undefined): void {
+    if (versionId === null || versionId === undefined || versionId === '') return;
+    try {
+        sessionStorage.setItem(SESSION_VERSION_KEY, String(versionId));
+    } catch {
+        // ignore storage errors
+    }
+}
+
+export function resolveSelectedVersionId(stateVersionId: unknown): number | null {
+    if (stateVersionId !== null && stateVersionId !== undefined && stateVersionId !== '') {
+        const num = Number(stateVersionId);
+        if (!Number.isNaN(num) && num > 0) {
+            saveSelectedVersionId(num);
+            return num;
+        }
+    }
+    try {
+        const stored = sessionStorage.getItem(SESSION_VERSION_KEY);
+        if (stored) {
+            const num = Number(stored);
+            if (!Number.isNaN(num) && num > 0) return num;
+        }
+    } catch {
+        // ignore storage errors
+    }
+    return null;
+}
+
+export function saveSelectedDemandeId(demandeId: number | string | null | undefined): void {
+    if (demandeId === null || demandeId === undefined || demandeId === '') return;
+    try {
+        sessionStorage.setItem(SESSION_DEMANDE_KEY, String(demandeId));
+    } catch {
+        // ignore storage errors
+    }
+}
+
+export function resolveSelectedDemandeId(stateDemandeId: unknown): number | null {
+    if (stateDemandeId !== null && stateDemandeId !== undefined && stateDemandeId !== '') {
+        const num = Number(stateDemandeId);
+        if (!Number.isNaN(num) && num > 0) {
+            saveSelectedDemandeId(num);
+            return num;
+        }
+    }
+    try {
+        const stored = sessionStorage.getItem(SESSION_DEMANDE_KEY);
+        if (stored) {
+            const num = Number(stored);
+            if (!Number.isNaN(num) && num > 0) return num;
+        }
+    } catch {
+        // ignore storage errors
+    }
+    return null;
+}

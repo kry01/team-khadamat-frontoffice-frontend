@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { extractFrontPretError, pretFrontApi } from '../../api/pret/pretFrontApi';
 import type { AmortizationPreview, CatalogDetail } from '../../model/pret/pretFrontTypes';
 import { usePretFront } from './PretFrontShell';
@@ -10,16 +10,17 @@ import {
     frequencyLabel,
     getWizardDraftKey,
     repaymentModeLabel,
+    saveSelectedVersionId,
 } from './pretFrontUtils';
 
 export const PretSimulationPage: React.FC = () => {
     const navigate = useNavigate();
-    const [searchParams, setSearchParams] = useSearchParams();
+    const location = useLocation();
     const { catalog, profile, loading: catalogLoading } = usePretFront();
 
-    const queryVersionId = searchParams.get('versionId');
+    const stateVersionId = (location.state as any)?.versionId;
     const [selectedVersionId, setSelectedVersionId] = useState<number | null>(
-        queryVersionId ? Number(queryVersionId) : null
+        stateVersionId ? Number(stateVersionId) : null
     );
     const [detail, setDetail] = useState<CatalogDetail | null>(null);
     const [detailLoading, setDetailLoading] = useState(false);
@@ -46,9 +47,9 @@ export const PretSimulationPage: React.FC = () => {
     // Initialize default selected prestation from catalog
     useEffect(() => {
         if (simulatableCatalog.length === 0) return;
-        const fromQuery = queryVersionId ? Number(queryVersionId) : null;
-        if (fromQuery && simulatableCatalog.some((c) => c.versionId === fromQuery)) {
-            setSelectedVersionId(fromQuery);
+        const fromState = stateVersionId ? Number(stateVersionId) : null;
+        if (fromState && simulatableCatalog.some((c) => c.versionId === fromState)) {
+            setSelectedVersionId(fromState);
             return;
         }
         if (
@@ -59,7 +60,7 @@ export const PretSimulationPage: React.FC = () => {
                 simulatableCatalog.find((c) => c.eligibility?.eligible) || simulatableCatalog[0];
             setSelectedVersionId(firstEligible.versionId);
         }
-    }, [simulatableCatalog, queryVersionId, selectedVersionId]);
+    }, [simulatableCatalog, stateVersionId, selectedVersionId]);
 
     // Load catalog detail whenever selectedVersionId changes
     useEffect(() => {
@@ -230,7 +231,9 @@ export const PretSimulationPage: React.FC = () => {
                 // ignore storage errors
             }
         }
-        navigate(`/pret/demande/${detail.prestation.versionId}`);
+        navigate('/pret/demande', {
+            state: { versionId: detail.prestation.versionId },
+        });
     };
 
     if (catalogLoading) {
@@ -306,7 +309,7 @@ export const PretSimulationPage: React.FC = () => {
                                 onChange={(e) => {
                                     const nextId = Number(e.target.value);
                                     setSelectedVersionId(nextId);
-                                    setSearchParams({ versionId: String(nextId) }, { replace: true });
+                                    saveSelectedVersionId(nextId);
                                 }}
                             >
                                 {simulatableCatalog.map((c) => (
@@ -443,30 +446,6 @@ export const PretSimulationPage: React.FC = () => {
                                             </span>
                                             <span>Max : {formatDh(formula.maxAmount)}</span>
                                         </div>
-
-                                        {paliers.length > 1 && (
-                                            <div
-                                                className="pfo-paliers"
-                                                role="group"
-                                                aria-label="Paliers rapides"
-                                            >
-                                                {paliers.map((val) => (
-                                                    <button
-                                                        key={val}
-                                                        type="button"
-                                                        className={`pfo-palier-pill${
-                                                            requestedAmount === val ? ' active' : ''
-                                                        }`}
-                                                        onClick={() => {
-                                                            setRequestedAmount(val);
-                                                            setSimulation(null);
-                                                        }}
-                                                    >
-                                                        {formatDh(val)}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
                                     </div>
                                 )}
 
@@ -586,7 +565,8 @@ export const PretSimulationPage: React.FC = () => {
 
                                 <div className="pfo-form-actions">
                                     <Link
-                                        to={`/pret/prestations/${detail.prestation.versionId}`}
+                                        to="/pret/prestations/detail"
+                                        state={{ versionId: detail.prestation.versionId }}
                                         className="pfo-textlink"
                                     >
                                         <span>Voir la fiche complète</span>
@@ -801,7 +781,8 @@ export const PretSimulationPage: React.FC = () => {
                                     </button>
                                 ) : detail?.prestation.activeRequestId ? (
                                     <Link
-                                        to={`/pret/mes-demandes/${detail.prestation.activeRequestId}`}
+                                        to="/pret/mes-demandes/suivi"
+                                        state={{ demandeId: detail.prestation.activeRequestId }}
                                         className="pfo-btn navy small"
                                     >
                                         Suivre ma demande en cours
