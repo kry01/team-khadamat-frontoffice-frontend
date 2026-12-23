@@ -1493,8 +1493,7 @@ export const PretDemandeWizardPage: React.FC = () => {
                                     <div className="pfo-tablebox">
                                         <div className="pfo-table-heading">
                                             <h2>
-                                                Tableau d’amortissement prévisionnel (
-                                                {simulation.schedule.length} échéances)
+                                                Tableau d’amortissement prévisionnel
                                             </h2>
                                         </div>
                                         <div
@@ -1748,7 +1747,7 @@ export const PretDemandeWizardPage: React.FC = () => {
                                             ? 'Validée'
                                             : isCurrentFrontier
                                             ? 'En cours'
-                                            : 'À venir'}
+                                            : ''}
                                     </span>
                                 </button>
                             </div>
