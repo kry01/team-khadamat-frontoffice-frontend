@@ -662,8 +662,10 @@ export const PretPrestationDetailPage: React.FC = () => {
                                 <div>
                                     <dt>Période de la campagne</dt>
                                     <dd>
-                                        {formatDateFr(prestation.startDate)} →{' '}
+                                        {formatDateFr(prestation.startDate)}
+                                        {prestation.startTime ? ` à ${prestation.startTime}` : ''} →{' '}
                                         {formatDateFr(prestation.endDate)}
+                                        {prestation.endTime ? ` à ${prestation.endTime}` : ''}
                                     </dd>
                                 </div>
                             )}
