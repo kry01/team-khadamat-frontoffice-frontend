@@ -107,14 +107,25 @@ export const pretFrontApi = {
 
     async downloadOwnFile(fileId: number, fileName?: string): Promise<void> {
         const res = await apiClient.get(`${BASE}/files/${fileId}`, { responseType: 'blob' });
-        const blobUrl = window.URL.createObjectURL(res.data);
-        const link = document.createElement('a');
-        link.href = blobUrl;
-        link.target = '_blank';
-        link.download = fileName || `document_${fileId}.pdf`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1500);
+        const headerType = res.headers?.['content-type'] || res.data?.type || '';
+        const mimeType =
+            headerType && headerType !== 'application/octet-stream'
+                ? headerType
+                : fileName?.toLowerCase().endsWith('.pdf')
+                ? 'application/pdf'
+                : headerType || 'application/pdf';
+        const blob = new Blob([res.data], { type: mimeType });
+        const blobUrl = window.URL.createObjectURL(blob);
+        const win = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+        if (!win) {
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        }
+        setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000);
     },
 };

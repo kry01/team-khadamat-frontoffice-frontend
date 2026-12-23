@@ -515,8 +515,8 @@ export const PretDemandeTrackingPage: React.FC = () => {
                                                             )
                                                         }
                                                     >
-                                                        <PretIcon name="download" size={14} />
-                                                        <span>Télécharger</span>
+                                                        <PretIcon name="file" size={14} />
+                                                        <span>Voir / Ouvrir</span>
                                                     </button>
                                                 )}
                                             </div>
