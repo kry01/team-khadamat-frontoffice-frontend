@@ -754,7 +754,7 @@ export const PretDemandeTrackingPage: React.FC = () => {
                         const isMiddleDone = isVire;
 
                         const envDate =
-                            historyByStatus.get(initialCode) || summary.submittedAtUtc || undefined;
+                            historyByStatus.get(initialCode) || summary.submittedDate || undefined;
                         const finalDate = historyByStatus.get(statusUpper) || undefined;
 
                         const finalTitle = isRejectedOrWithdrawn
