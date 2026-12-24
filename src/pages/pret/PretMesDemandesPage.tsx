@@ -186,11 +186,11 @@ export const PretMesDemandesPage: React.FC = () => {
                     <div className="pfo-filter-pills" role="group" aria-label="Filtrer par statut">
                         {(
                             [
-                                ['ALL', `Toutes (${counts.all})`],
-                                ['ACTIVE', `En cours (${counts.active})`],
-                                ['ACTION', `Action requise (${counts.action})`],
-                                ['VIRE', `Virées (${counts.vire})`],
-                                ['CLOSED', `Clôturées (${counts.closed})`],
+                                ['ALL', `Toutes`],
+                                ['ACTIVE', `En cours`],
+                                ['ACTION', `Action requise`],
+                                ['VIRE', `Virées`],
+                                ['CLOSED', `Clôturées`],
                             ] as [StatusTab, string][]
                         ).map(([key, label]) => (
                             <button
